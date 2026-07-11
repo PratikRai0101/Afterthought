@@ -278,12 +278,17 @@ struct EchoBoardView: View {
                     .onChanged { value in
                         isDraggingEcho = true
                         draggingEchoId = echo.id
+                        let startingOffset = echoPositionsEnd[echo.id] ?? .zero
+                        echoPositions[echo.id] = CGSize(
+                            width: startingOffset.width + value.translation.width,
+                            height: startingOffset.height + value.translation.height
+                        )
                     }
                     .onEnded { value in
-                        let currentOffset = echoPositionsEnd[echo.id] ?? .zero
+                        let startingOffset = echoPositionsEnd[echo.id] ?? .zero
                         let newOffset = CGSize(
-                            width: currentOffset.width + value.translation.width,
-                            height: currentOffset.height + value.translation.height
+                            width: startingOffset.width + value.translation.width,
+                            height: startingOffset.height + value.translation.height
                         )
                         echoPositionsEnd[echo.id] = newOffset
                         echoPositions[echo.id] = newOffset
