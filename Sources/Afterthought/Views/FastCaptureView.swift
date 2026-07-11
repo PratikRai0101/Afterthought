@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 import AfterthoughtCore
 
 struct FastCaptureView: View {
@@ -173,7 +174,7 @@ struct FastCaptureView: View {
 
         if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
             provider.loadItem(forTypeIdentifier: UTType.image.identifier) { item, _ in
-                if let data = item as? Data, let image = NSImage(data: data) {
+                if let data = item as? Data, NSImage(data: data) != nil {
                     DispatchQueue.main.async {
                         capturedMaterial = "[Screenshot captured]"
                     }
