@@ -77,6 +77,8 @@ struct FragmentRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            screenshotThumbnail
+
             VStack(alignment: .leading, spacing: 4) {
                 Text(fragment.distilledIdeaFragment)
                     .font(.body)
@@ -100,6 +102,18 @@ struct FragmentRowView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var screenshotThumbnail: some View {
+        if let path = fragment.screenshotPath, let image = NSImage(contentsOfFile: path) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 48, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.2), lineWidth: 1))
+        }
     }
 
     @ViewBuilder
