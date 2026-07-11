@@ -228,31 +228,32 @@ struct EchoBoardView: View {
     // MARK: - Current Thought Card
 
     private func currentThoughtCard(center: CGPoint) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Current Thought")
-                .font(.caption)
-                .fontWeight(.medium)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Color.white.opacity(0.9))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
+        ZStack(alignment: .topLeading) {
+            halftonePattern(color: .black.opacity(0.22), density: 6)
 
-            Text(session.currentThought)
-                .font(.body)
-                .fontWeight(.medium)
-                .lineLimit(4)
-                .frame(maxWidth: 260)
-        }
-        .padding(20)
-        .frame(width: 300, height: 180)
-        .background(
-            ZStack {
-                Color(nsColor: .windowBackgroundColor)
-                halftonePattern(color: .black.opacity(0.08), density: 12)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Current Thought")
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .frame(width: 170)
+                    .padding(.vertical, 6)
+                    .background(Color.white)
+                    .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
+
+                Text(session.currentThought)
+                    .font(.body)
+                    .lineLimit(4)
+                    .padding(10)
+                    .frame(width: 360, height: 110, alignment: .topLeading)
+                    .background(Color.white)
+                    .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
             }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+            .padding(.leading, 28)
+            .padding(.top, 22)
+        }
+        .frame(width: 520, height: 260)
+        .background(Color.white)
+        .overlay(Rectangle().stroke(Color.black.opacity(0.65), lineWidth: 1))
         .position(center)
     }
 
@@ -481,6 +482,7 @@ struct EchoBoardView: View {
                 sourceText: result.effectiveContent,
                 sourceTitle: result.metadata?["source_title"],
                 sourceURL: result.metadata?["source_url"],
+                screenshotPath: result.metadata?["screenshot_path"].flatMap { $0.isEmpty ? nil : $0 } ?? localScreenshotPath(for: fragmentId),
                 supermemoryId: result.effectiveId
             ))
         }
@@ -545,6 +547,7 @@ struct EchoBoardView: View {
                 sourceText: fragment.sourceText ?? "",
                 sourceTitle: fragment.sourceTitle,
                 sourceURL: fragment.sourceURL,
+                screenshotPath: fragment.screenshotPath,
                 supermemoryId: nil
             )
         }
@@ -562,6 +565,7 @@ struct EchoBoardView: View {
         sourceText: String,
         sourceTitle: String?,
         sourceURL: String?,
+        screenshotPath: String?,
         supermemoryId: String?
     ) -> EchoItem {
         let label = scoreService.confidenceLabel(for: score)
@@ -601,8 +605,16 @@ struct EchoBoardView: View {
             sourceText: sourceText,
             sourceTitle: sourceTitle,
             sourceURL: sourceURL,
+            screenshotPath: screenshotPath,
             supermemoryId: supermemoryId
         )
+    }
+
+    private func localScreenshotPath(for fragmentId: UUID) -> String? {
+        let descriptor = FetchDescriptor<IdeaFragment>(
+            predicate: #Predicate { $0.id == fragmentId }
+        )
+        return try? modelContext.fetch(descriptor).first?.screenshotPath
     }
 
     private func syncSessionToSupermemory(client: SupermemoryClient) async {
@@ -689,87 +701,79 @@ private struct EchoCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(echo.title.isEmpty ? "Echo" : String(echo.title.prefix(20)))
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.orange.opacity(0.2))
-                    .foregroundColor(.orange)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                Spacer()
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack(alignment: .top) {
+                if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
+                    Image(nsImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 150)
+                        .clipped()
+                        .opacity(0.72)
+                        .saturation(0.25)
+                        .contrast(1.25)
+                } else {
+                    halftonePattern(color: Color.orange.opacity(0.42), density: 7)
+                        .frame(height: 150)
+                }
 
-            Text(echo.title)
-                .font(.body)
-                .fontWeight(.medium)
-                .lineLimit(2)
+                HStack(spacing: 6) {
+                    Circle().fill(Color.red).frame(width: 13, height: 13)
+                    Circle().fill(Color.yellow).frame(width: 13, height: 13)
+                    Circle().fill(Color.green).frame(width: 13, height: 13)
+                }
+                .padding(.top, 8)
+            }
+            .frame(height: 150)
+            .overlay(Rectangle().stroke(Color.orange.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
 
             Text(echo.rationale)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .fontWeight(.medium)
+                .foregroundColor(.orange)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.orange, lineWidth: 1.5))
+
+            Text(echo.title)
+                .font(.body)
+                .lineLimit(2)
+
+            Text(echo.sourceText ?? echo.rationale)
+                .font(.body)
+                .multilineTextAlignment(.center)
                 .lineLimit(3)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+
+            Spacer(minLength: 0)
 
             HStack {
-                Spacer()
                 Text(echo.thoughtType)
-                    .font(.caption2)
+                    .font(.caption)
                     .fontWeight(.medium)
+                    .foregroundColor(.orange)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.orange.opacity(0.15))
-                    .foregroundColor(.orange)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-            }
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.orange, lineWidth: 1.5))
 
-            if isRevived {
-                HStack {
+                if isRevived {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                         .font(.caption)
-                    Text("Revived")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-            }
-
-            if !isRevived {
-                HStack(spacing: 8) {
-                    Button("Revive") {
-                        // Handled by parent
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .disabled(true)
-
-                    Button("Not Now") {
-                        // Handled by parent
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(true)
                 }
             }
         }
-        .padding(14)
-        .frame(width: 220)
-        .background(
-            ZStack {
-                Color.white
-                halftonePattern(color: Color.orange.opacity(0.12), density: 14)
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.orange.opacity(isDragging ? 0.7 : 0.4), lineWidth: isDragging ? 1.5 : 1)
-        )
-        .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, y: isDragging ? 6 : 2)
+        .padding(12)
+        .frame(width: 270, height: 390)
+        .background(Color.white)
+        .overlay(Rectangle().stroke(Color.orange, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [3, 3])))
+        .shadow(color: .orange.opacity(0.25), radius: shadowRadius, y: isDragging ? 6 : 2)
         .scaleEffect(scale)
         .offset(y: yOffset)
-        .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
+        .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.75 : 1.0)
     }
 
     private func halftonePattern(color: Color, density: CGFloat) -> some View {
@@ -811,6 +815,7 @@ struct EchoItem: Identifiable, Sendable {
     let sourceText: String?
     let sourceTitle: String?
     let sourceURL: String?
+    let screenshotPath: String?
     let supermemoryId: String?
 
     var confidenceColor: Color {
@@ -850,6 +855,9 @@ struct FragmentDetailSheet: View {
             }
             if let url = echo.sourceURL {
                 detailRow("Source URL", url)
+            }
+            if let path = echo.screenshotPath {
+                detailRow("Screenshot", path)
             }
             if let text = echo.sourceText {
                 detailRow("Source Text", text)
