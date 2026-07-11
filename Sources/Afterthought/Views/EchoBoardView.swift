@@ -328,107 +328,215 @@ struct EchoBoardView: View {
         let savedKey = UserDefaults.standard.string(forKey: "supermemory_api_key") ?? ""
         let client = SupermemoryClient(baseURL: savedURL, apiKey: savedKey)
 
+        var remoteResults: [SearchResult] = []
+
         do {
             let searchResult = try await client.search(
                 query: session.currentThought,
                 containerTag: "afterthought",
                 limit: 20
             )
-
-            var candidateEchoes: [EchoItem] = []
-
-            for result in searchResult.results {
-                let fragmentId = result.metadata?["fragment_id"].flatMap { UUID(uuidString: $0) } ?? UUID()
-                let thoughtTypeStr = result.metadata?["thought_type"] ?? "Spark"
-                let thoughtType = ThoughtType(rawValue: thoughtTypeStr) ?? .spark
-                let projectId = result.metadata?["project_id"] ?? ""
-                let sessionProjectId = session.project?.id.uuidString ?? ""
-
-                let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
-                    .sameProject :
-                    (projectId.isEmpty ? .inbox : .differentProject)
-
-                let createdDateString = result.metadata?["created_at"] ?? ""
-                let daysSinceCreation: Int = {
-                    if let isoDate = ISO8601DateFormatter().date(from: createdDateString) {
-                        return Calendar.current.dateComponents([.day], from: isoDate, to: Date()).day ?? 30
-                    }
-                    return 30
-                }()
-
-                let score = scoreService.computeScore(from: RevivalScoreInput(
-                    semanticMatch: result.score ?? 0.5,
-                    thoughtType: thoughtType,
-                    projectRelevanceScope: relevanceScope,
-                    daysSinceLastRevivalOrCreation: daysSinceCreation,
-                    revivalFeedback: .noFeedback
-                ))
-
-                let label = scoreService.confidenceLabel(for: score)
-                let explanation = scoreService.generateExplanation(
-                    score: score,
-                    thoughtType: thoughtType,
-                    captureRationale: result.metadata?["capture_rationale"] ?? result.effectiveContent,
-                    projectRelevanceScope: relevanceScope,
-                    sharedTopics: [session.currentThought]
-                )
-
-                let isSession = result.metadata?["kind"] == "session_memory"
-
-                let distanceFactor: Double
-                switch label {
-                case .strong: distanceFactor = 0.6
-                case .possible: distanceFactor = 0.8
-                case .faint: distanceFactor = 1.0
-                }
-
-                let lineWidth: CGFloat
-                switch label {
-                case .strong: lineWidth = 2.0
-                case .possible: lineWidth = 1.5
-                case .faint: lineWidth = 1.0
-                }
-
-                candidateEchoes.append(EchoItem(
-                    id: result.id,
-                    fragmentId: fragmentId,
-                    title: result.metadata?["distilled_idea_fragment"] ?? result.effectiveContent,
-                    rationale: explanation,
-                    thoughtType: thoughtType.rawValue,
-                    confidenceLabel: label,
-                    confidenceScore: score,
-                    distanceFactor: distanceFactor,
-                    lineWidth: lineWidth,
-                    isSessionMemory: isSession,
-                    sourceText: result.effectiveContent,
-                    sourceTitle: result.metadata?["source_title"],
-                    sourceURL: result.metadata?["source_url"],
-                    supermemoryId: result.id
-                ))
-            }
-
-            candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
-
-            let aboveThreshold = candidateEchoes.filter { $0.confidenceScore >= 0.45 }
-            let belowThreshold = candidateEchoes.filter { $0.confidenceScore < 0.45 }
-
-            if aboveThreshold.count >= 3 {
-                echoes = Array(aboveThreshold.prefix(5))
-            } else {
-                let needed = 5 - aboveThreshold.count
-                echoes = Array(aboveThreshold + belowThreshold.prefix(needed))
-            }
-
-            await syncSessionToSupermemory(client: client)
+            remoteResults = searchResult.results
         } catch {
-            if error is SupermemoryError {
-                errorMessage = "Could not connect to Supermemory Local. Make sure it's running at \(savedURL)."
-            } else {
-                errorMessage = error.localizedDescription
-            }
+            // Fall through to local search
+        }
+
+        let sessionProjectId = session.project?.id.uuidString ?? ""
+        var candidateEchoes: [EchoItem] = []
+
+        if !remoteResults.isEmpty {
+            candidateEchoes = buildEchoes(from: remoteResults, sessionProjectId: sessionProjectId)
+            await syncSessionToSupermemory(client: client)
+        } else {
+            let localFragments = fetchLocalFragments()
+            candidateEchoes = buildLocalEchoes(from: localFragments, sessionProjectId: sessionProjectId)
+        }
+
+        candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
+
+        let aboveThreshold = candidateEchoes.filter { $0.confidenceScore >= 0.45 }
+        let belowThreshold = candidateEchoes.filter { $0.confidenceScore < 0.45 }
+
+        if aboveThreshold.count >= 3 {
+            echoes = Array(aboveThreshold.prefix(5))
+        } else if aboveThreshold.count > 0 || !belowThreshold.isEmpty {
+            let needed = 5 - aboveThreshold.count
+            echoes = Array(aboveThreshold + belowThreshold.prefix(needed))
         }
 
         isLoading = false
+    }
+
+    private func fetchLocalFragments() -> [IdeaFragment] {
+        let descriptor = FetchDescriptor<IdeaFragment>(
+            predicate: #Predicate { $0.status == "Available" },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return (try? modelContext.fetch(descriptor)) ?? []
+    }
+
+    private func buildEchoes(from results: [SearchResult], sessionProjectId: String) -> [EchoItem] {
+        var echoes: [EchoItem] = []
+        for result in results {
+            let fragmentId = result.metadata?["fragment_id"].flatMap { UUID(uuidString: $0) } ?? UUID()
+            let thoughtTypeStr = result.metadata?["thought_type"] ?? "Spark"
+            let thoughtType = ThoughtType(rawValue: thoughtTypeStr) ?? .spark
+            let projectId = result.metadata?["project_id"] ?? ""
+
+            let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
+                .sameProject :
+                (projectId.isEmpty ? .inbox : .differentProject)
+
+            let createdDateString = result.metadata?["created_at"] ?? ""
+            let daysSinceCreation: Int = {
+                if let isoDate = ISO8601DateFormatter().date(from: createdDateString) {
+                    return Calendar.current.dateComponents([.day], from: isoDate, to: Date()).day ?? 30
+                }
+                return 30
+            }()
+
+            let score = scoreService.computeScore(from: RevivalScoreInput(
+                semanticMatch: result.score ?? 0.5,
+                thoughtType: thoughtType,
+                projectRelevanceScope: relevanceScope,
+                daysSinceLastRevivalOrCreation: daysSinceCreation,
+                revivalFeedback: .noFeedback
+            ))
+
+            echoes.append(makeEchoItem(
+                id: result.id,
+                fragmentId: fragmentId,
+                title: result.metadata?["distilled_idea_fragment"] ?? result.effectiveContent,
+                captureRationale: result.metadata?["capture_rationale"] ?? result.effectiveContent,
+                thoughtType: thoughtType,
+                score: score,
+                relevanceScope: relevanceScope,
+                isSession: result.metadata?["kind"] == "session_memory",
+                sourceText: result.effectiveContent,
+                sourceTitle: result.metadata?["source_title"],
+                sourceURL: result.metadata?["source_url"],
+                supermemoryId: result.id
+            ))
+        }
+        return echoes
+    }
+
+    private func buildLocalEchoes(from fragments: [IdeaFragment], sessionProjectId: String) -> [EchoItem] {
+        let queryWords = session.currentThought.lowercased()
+            .split(whereSeparator: { !$0.isLetter })
+            .filter { $0.count > 2 }
+
+        guard !queryWords.isEmpty else { return [] }
+
+        var scored: [(IdeaFragment, Int, Double)] = []
+
+        for fragment in fragments {
+            let searchable = "\(fragment.distilledIdeaFragment) \(fragment.captureRationale) \(fragment.sourceText ?? "")"
+                .lowercased()
+            let matchCount = queryWords.filter { searchable.contains($0) }.count
+
+            guard matchCount > 0 else { continue }
+
+            let matchRatio = Double(matchCount) / Double(queryWords.count)
+            let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
+            let projectId = fragment.project?.id.uuidString ?? ""
+
+            let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
+                .sameProject :
+                (projectId.isEmpty ? .inbox : .differentProject)
+
+            let daysSince = Calendar.current.dateComponents([.day], from: fragment.createdAt, to: Date()).day ?? 30
+
+            let score = scoreService.computeScore(from: RevivalScoreInput(
+                semanticMatch: matchRatio,
+                thoughtType: thoughtType,
+                projectRelevanceScope: relevanceScope,
+                daysSinceLastRevivalOrCreation: daysSince,
+                revivalFeedback: .noFeedback
+            ))
+
+            scored.append((fragment, matchCount, score))
+        }
+
+        scored.sort { $0.2 > $1.2 }
+
+        return scored.prefix(10).map { (fragment, _, score) in
+            let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
+            let projectId = fragment.project?.id.uuidString ?? ""
+            let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
+                .sameProject :
+                (projectId.isEmpty ? .inbox : .differentProject)
+
+            return makeEchoItem(
+                id: fragment.id.uuidString,
+                fragmentId: fragment.id,
+                title: fragment.distilledIdeaFragment,
+                captureRationale: fragment.captureRationale,
+                thoughtType: thoughtType,
+                score: score,
+                relevanceScope: relevanceScope,
+                isSession: false,
+                sourceText: fragment.sourceText ?? "",
+                sourceTitle: fragment.sourceTitle,
+                sourceURL: fragment.sourceURL,
+                supermemoryId: nil
+            )
+        }
+    }
+
+    private func makeEchoItem(
+        id: String,
+        fragmentId: UUID,
+        title: String,
+        captureRationale: String,
+        thoughtType: ThoughtType,
+        score: Double,
+        relevanceScope: ProjectRelevanceScope,
+        isSession: Bool,
+        sourceText: String,
+        sourceTitle: String?,
+        sourceURL: String?,
+        supermemoryId: String?
+    ) -> EchoItem {
+        let label = scoreService.confidenceLabel(for: score)
+        let explanation = scoreService.generateExplanation(
+            score: score,
+            thoughtType: thoughtType,
+            captureRationale: captureRationale,
+            projectRelevanceScope: relevanceScope,
+            sharedTopics: [session.currentThought]
+        )
+
+        let distanceFactor: Double
+        switch label {
+        case .strong: distanceFactor = 0.6
+        case .possible: distanceFactor = 0.8
+        case .faint: distanceFactor = 1.0
+        }
+
+        let lineWidth: CGFloat
+        switch label {
+        case .strong: lineWidth = 2.0
+        case .possible: lineWidth = 1.5
+        case .faint: lineWidth = 1.0
+        }
+
+        return EchoItem(
+            id: id,
+            fragmentId: fragmentId,
+            title: title,
+            rationale: explanation,
+            thoughtType: thoughtType.rawValue,
+            confidenceLabel: label,
+            confidenceScore: score,
+            distanceFactor: distanceFactor,
+            lineWidth: lineWidth,
+            isSessionMemory: isSession,
+            sourceText: sourceText,
+            sourceTitle: sourceTitle,
+            sourceURL: sourceURL,
+            supermemoryId: supermemoryId
+        )
     }
 
     private func syncSessionToSupermemory(client: SupermemoryClient) async {
