@@ -75,14 +75,21 @@ struct ProjectHomeView: View {
                 .fontWeight(.semibold)
 
             Button(action: { showFastCapture = true }) {
-                Label("Capture a thought, link, or snippet", systemImage: "square.and.pencil")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(Color(nsColor: .controlBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.pencil")
+                        .foregroundStyle(.secondary)
+                    Text("Capture a thought, link, or snippet")
+                        .font(.callout)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, 4)
             }
             .buttonStyle(.plain)
         }
+        .padding()
         .cardStyle()
     }
 

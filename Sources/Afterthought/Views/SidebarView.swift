@@ -138,14 +138,22 @@ struct SidebarView: View {
 
         return Button(action: { showNewProject = true }) {
             HStack(spacing: 6) {
-                Text("+ New Project")
-                    .font(.caption)
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("New Project")
+                    .font(.system(size: 12, weight: .medium))
             }
+            .foregroundColor(.secondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(isHovered ? Color(nsColor: .secondaryLabelColor).opacity(0.12) : Color(nsColor: .controlBackgroundColor))
+                    .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(isHovered ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+                    )
             )
             .contentShape(Rectangle())
         }
