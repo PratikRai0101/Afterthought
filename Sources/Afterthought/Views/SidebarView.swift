@@ -65,6 +65,29 @@ struct SidebarView: View {
                     Label("New Project", systemImage: "plus")
                 }
                 .buttonStyle(.plain)
+                .popover(isPresented: $showNewProject, arrowEdge: .trailing) {
+                    VStack(spacing: 16) {
+                        Text("New Project")
+                            .font(.headline)
+                        TextField("Project Name", text: $newProjectName)
+                            .textFieldStyle(.roundedBorder)
+                        TextField("Description (optional)", text: $newProjectDescription)
+                            .textFieldStyle(.roundedBorder)
+                        HStack {
+                            Button("Cancel") {
+                                showNewProject = false
+                                newProjectName = ""
+                                newProjectDescription = ""
+                            }
+                            Button("Create") {
+                                createProject()
+                            }
+                            .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+                    .padding()
+                    .frame(width: 320)
+                }
             }
         }
         .listStyle(.sidebar)
@@ -75,30 +98,6 @@ struct SidebarView: View {
                     Image(systemName: "gearshape")
                 }
             }
-        }
-        .sheet(isPresented: $showNewProject) {
-            VStack(spacing: 16) {
-                Text("New Project")
-                    .font(.headline)
-                TextField("Project Name", text: $newProjectName)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { if !newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { createProject() } }
-                TextField("Description (optional)", text: $newProjectDescription)
-                    .textFieldStyle(.roundedBorder)
-                HStack {
-                    Button("Cancel") {
-                        showNewProject = false
-                        newProjectName = ""
-                        newProjectDescription = ""
-                    }
-                    Button("Create") {
-                        createProject()
-                    }
-                    .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .padding()
-            .frame(width: 320)
         }
     }
 
