@@ -167,15 +167,13 @@ struct EchoBoardView: View {
     // MARK: - Pan Gesture
 
     private var panGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
+        DragGesture(minimumDistance: 1)
             .onChanged { value in
                 guard !isDraggingEcho else { return }
-                withAnimation(.interactiveSpring(response: 0.3, dampingFraction: 0.8)) {
-                    canvasOffset = CGSize(
-                        width: canvasOffsetEnd.width + value.translation.width,
-                        height: canvasOffsetEnd.height + value.translation.height
-                    )
-                }
+                canvasOffset = CGSize(
+                    width: canvasOffsetEnd.width + value.translation.width,
+                    height: canvasOffsetEnd.height + value.translation.height
+                )
             }
             .onEnded { value in
                 guard !isDraggingEcho else { return }
@@ -183,9 +181,7 @@ struct EchoBoardView: View {
                     width: canvasOffsetEnd.width + value.translation.width,
                     height: canvasOffsetEnd.height + value.translation.height
                 )
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
-                    canvasOffset = canvasOffsetEnd
-                }
+                canvasOffset = canvasOffsetEnd
             }
     }
 
@@ -258,7 +254,6 @@ struct EchoBoardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .position(center)
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: canvasOffset)
     }
 
     // MARK: - Echo Cards
@@ -279,7 +274,7 @@ struct EchoBoardView: View {
             )
             .position(echoCenter)
             .highPriorityGesture(
-                DragGesture(minimumDistance: 8)
+                DragGesture(minimumDistance: 1)
                     .onChanged { value in
                         isDraggingEcho = true
                         draggingEchoId = echo.id
@@ -291,13 +286,9 @@ struct EchoBoardView: View {
                             height: currentOffset.height + value.translation.height
                         )
                         echoPositionsEnd[echo.id] = newOffset
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                            echoPositions[echo.id] = newOffset
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                            draggingEchoId = nil
-                            isDraggingEcho = false
-                        }
+                        echoPositions[echo.id] = newOffset
+                        draggingEchoId = nil
+                        isDraggingEcho = false
                     }
             )
             .onTapGesture {
@@ -305,7 +296,6 @@ struct EchoBoardView: View {
                 selectedEcho = echo
                 showDetail = true
             }
-            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: canvasOffset)
         }
     }
 
@@ -781,8 +771,6 @@ private struct EchoCardView: View {
         .scaleEffect(scale)
         .offset(y: yOffset)
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
-        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isDragging)
-        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isRevived)
     }
 
     private func halftonePattern(color: Color, density: CGFloat) -> some View {
