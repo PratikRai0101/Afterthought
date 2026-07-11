@@ -27,7 +27,9 @@ struct SidebarView: View {
 
             Spacer()
 
-            VStack(spacing: 8) {
+            Divider()
+
+            VStack(spacing: 10) {
                 settingsButton
 
                 connectionStatus
@@ -141,11 +143,11 @@ struct SidebarView: View {
         let isHovered = hoveredItem == "new_project"
 
         return Button(action: { showNewProject = true }) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.body)
                 Text("New Project")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.body)
             }
             .foregroundColor(isHovered ? .primary : .secondary)
             .padding(.horizontal, 12)
@@ -203,14 +205,16 @@ struct SidebarView: View {
     // MARK: - Connection Status
 
     private var connectionStatus: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Circle()
                 .fill(isSupermemoryConnected ? Color.green : Color.red)
                 .frame(width: 8, height: 8)
+                .frame(width: 20)
             Text(isSupermemoryConnected ? "Supermemory Connected" : "Supermemory Offline")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+        .padding(.horizontal, 12)
     }
 
     // MARK: - Helpers
