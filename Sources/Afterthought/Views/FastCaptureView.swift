@@ -10,10 +10,8 @@ struct FastCaptureView: View {
 
     @State private var capturedMaterial = ""
     @State private var captureRationale = ""
-    @State private var sourceType: SourceType = .text
+    @State private var distilledFragment = ""
     @State private var thoughtType: ThoughtType = .spark
-    @State private var sourceTitle = ""
-    @State private var sourceURL = ""
     @State private var showValidationError = false
     @State private var validationMessage = ""
 
@@ -21,54 +19,18 @@ struct FastCaptureView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            HStack {
-                Text("Fast Capture")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Spacer()
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Fast Capture")
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            materialDropZone
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("What are you capturing?")
+                Text("Why is this worth remembering?")
                     .font(.headline)
-                TextEditor(text: $capturedMaterial)
-                    .font(.body)
-                    .frame(minHeight: 80)
-                    .padding(8)
-                    .background(Color(nsColor: .controlBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-                    )
-
-                sourceTypePicker
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Why is this worth remembering?")
-                        .font(.headline)
-                    Spacer()
-                    if !captureRationale.isEmpty {
-                        Text("\(captureRationale.count) chars")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                TextEditor(text: $captureRationale)
-                    .font(.body)
-                    .frame(minHeight: 60)
-                    .padding(8)
-                    .background(Color(nsColor: .controlBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-                    )
+                TextField("e.g. This connects to retrivel architecture im designing", text: $captureRationale)
+                    .textFieldStyle(.roundedBorder)
                 if showValidationError {
                     Text(validationMessage)
                         .font(.callout)
@@ -77,94 +39,162 @@ struct FastCaptureView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Label("Optional details", systemImage: "ellipsis.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text("Distilled Idea Fragment")
+                    .font(.headline)
+                TextField("Auto-filled from your rationale...", text: $distilledFragment)
+                    .textFieldStyle(.roundedBorder)
+            }
 
-                HStack {
-                    Picker("Type", selection: $thoughtType) {
-                        ForEach(ThoughtType.allCases, id: \.self) { type in
-                            Text(type.rawValue).tag(type)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                HStack {
-                    TextField("Source title (optional)", text: $sourceTitle)
-                        .textFieldStyle(.roundedBorder)
-                    TextField("Source URL (optional)", text: $sourceURL)
-                        .textFieldStyle(.roundedBorder)
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Thought Type")
+                    .font(.headline)
+                thoughtTypeSelector
             }
 
             Spacer()
 
-            HStack {
-                if let project = project {
-                    Text("Capturing into: \(project.name)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Capturing into: Inbox")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            Button(action: saveCapture) {
+                Text("Save To Afterthought")
+                    .font(.body)
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.accentColor)
+            .disabled(capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(24)
+        .frame(width: 480, height: 560)
+        .onChange(of: capturedMaterial) { _, newValue in
+            autoFillDistilled()
+        }
+        .onChange(of: captureRationale) { _, newValue in
+            autoFillDistilled()
+        }
+    }
 
-                Spacer()
+    // MARK: - Material Drop Zone
 
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(.bordered)
-
-                Button("Save") {
-                    saveCapture()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    private var materialDropZone: some View {
+        VStack(spacing: 8) {
+            if capturedMaterial.isEmpty {
+                Image(systemName: "doc.on.clipboard")
+                    .font(.system(size: 32))
+                    .foregroundStyle(.secondary)
+                Text("Drop a screenshot, paste a link or write a thought......")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text(capturedMaterial)
+                    .font(.body)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, minHeight: 120)
         .padding()
-        .frame(width: 520, height: 520)
-    }
-
-    private var sourceTypePicker: some View {
-        Picker("Source", selection: $sourceType) {
-            ForEach(SourceType.allCases, id: \.self) { type in
-                Label(title(for: type), systemImage: icon(for: type)).tag(type)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(
+                    capturedMaterial.isEmpty ? Color.secondary.opacity(0.3) : Color.accentColor,
+                    style: StrokeStyle(lineWidth: 2, dash: [8, 4])
+                )
+        )
+        .onDrop(of: [.text, .url, .image], isTargeted: nil) { providers in
+            handleDrop(providers: providers)
+        }
+        .onTapGesture {
+            if capturedMaterial.isEmpty {
+                pasteFromClipboard()
             }
         }
-        .pickerStyle(.palette)
     }
 
-    private func title(for type: SourceType) -> String {
-        switch type {
-        case .text: return "Text"
-        case .screenshot: return "Screenshot"
-        case .url: return "URL"
-        case .snippet: return "Snippet"
-        case .article: return "Article"
-        case .social: return "Social"
-        case .video: return "Video"
+    // MARK: - Thought Type Selector
+
+    private var thoughtTypeSelector: some View {
+        HStack(spacing: 0) {
+            ForEach(ThoughtType.allCases, id: \.self) { type in
+                Button(action: { thoughtType = type }) {
+                    Text(type.rawValue)
+                        .font(.body)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(thoughtType == type ? Color.accentColor : Color(nsColor: .controlBackgroundColor))
+                        .foregroundColor(thoughtType == type ? .white : .primary)
+                }
+                .buttonStyle(.plain)
+            }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func icon(for type: SourceType) -> String {
-        switch type {
-        case .text: return "text.alignleft"
-        case .screenshot: return "camera"
-        case .url: return "link"
-        case .snippet: return "doc.text"
-        case .article: return "newspaper"
-        case .social: return "bubble.left.and.bubble.right"
-        case .video: return "video"
+    // MARK: - Helpers
+
+    private func autoFillDistilled() {
+        let material = capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rationale = captureRationale.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !material.isEmpty, !rationale.isEmpty else { return }
+        distilledFragment = captureService.autoFillDistilledFragment(
+            capturedMaterial: material,
+            captureRationale: rationale,
+            sourceTitle: nil
+        )
+    }
+
+    private func handleDrop(providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first else { return false }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) { item, _ in
+                if let text = item as? String {
+                    DispatchQueue.main.async {
+                        capturedMaterial = text
+                    }
+                }
+            }
+            return true
+        }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+            provider.loadItem(forTypeIdentifier: UTType.url.identifier) { item, _ in
+                if let url = item as? URL {
+                    DispatchQueue.main.async {
+                        capturedMaterial = url.absoluteString
+                    }
+                }
+            }
+            return true
+        }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            provider.loadItem(forTypeIdentifier: UTType.image.identifier) { item, _ in
+                if let data = item as? Data, let image = NSImage(data: data) {
+                    DispatchQueue.main.async {
+                        capturedMaterial = "[Screenshot captured]"
+                    }
+                }
+            }
+            return true
+        }
+
+        return false
+    }
+
+    private func pasteFromClipboard() {
+        if let string = NSPasteboard.general.string(forType: .string) {
+            capturedMaterial = string
         }
     }
 
     private func saveCapture() {
         let material = capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines)
         let rationale = captureRationale.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title = sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        let url = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let distilled = distilledFragment.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let validation = captureService.validateRationale(rationale)
         guard case .valid = validation else {
@@ -177,20 +207,20 @@ struct FastCaptureView: View {
 
         showValidationError = false
 
-        let distilled = captureService.autoFillDistilledFragment(
+        let finalDistilled = distilled.isEmpty ? captureService.autoFillDistilledFragment(
             capturedMaterial: material,
             captureRationale: rationale,
-            sourceTitle: title.isEmpty ? nil : title
-        )
+            sourceTitle: nil
+        ) : distilled
 
         let fragment = IdeaFragment(
-            distilledIdeaFragment: distilled,
+            distilledIdeaFragment: finalDistilled,
             captureRationale: rationale,
             sourceText: material,
-            sourceTitle: title.isEmpty ? nil : title,
-            sourceURL: url.isEmpty ? nil : url,
+            sourceTitle: nil,
+            sourceURL: nil,
             thoughtType: thoughtType,
-            sourceType: sourceType,
+            sourceType: .text,
             project: project
         )
 
