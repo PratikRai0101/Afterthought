@@ -18,6 +18,7 @@ struct ProjectHomeView: View {
                 findEchoesSection
                 fastCaptureSection
                 recentActivitySection
+                recentSessionsSection
             }
             .padding(32)
         }
@@ -115,7 +116,7 @@ struct ProjectHomeView: View {
                         Text(fragmentTitle ?? "Previous Session")
                             .font(.callout)
                         Spacer()
-                        Text(revival.createdAt, style: .relative)
+                        Text(relativeTime(from: revival.createdAt))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -153,6 +154,85 @@ struct ProjectHomeView: View {
         .padding()
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var recentSessionsSection: some View {
+        let recentSessions = project.sessions
+            .sorted { $0.createdAt > $1.createdAt }
+            .prefix(5)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Previous Sessions", systemImage: "waveform.path.ecg")
+                .font(.title3)
+                .fontWeight(.semibold)
+
+            if recentSessions.isEmpty {
+                Text("No previous sessions. Enter a Current Thought and find echoes to start one.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding()
+            } else {
+                ForEach(Array(recentSessions), id: \.id) { session in
+                    Button(action: { openSession(session) }) {
+                        HStack {
+                            Image(systemName: "brain")
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: 20)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(session.currentThought)
+                                    .font(.callout)
+                                    .fontWeight(.medium)
+                                    .lineLimit(1)
+                                Text("\(session.revivals.count) revived · \(relativeTime(from: session.createdAt))")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal)
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding()
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func openSession(_ session: RecoverySession) {
+        recoverySession = session
+        showEchoBoard = true
+    }
+
+    private func relativeTime(from date: Date) -> String {
+        let interval = date.timeIntervalSinceNow
+        let absInterval = abs(interval)
+
+        if absInterval < 60 {
+            return "just now"
+        }
+        let minutes = Int(absInterval / 60)
+        if minutes < 60 {
+            return "\(minutes)m ago"
+        }
+        let hours = minutes / 60
+        if hours < 24 {
+            return "\(hours)h ago"
+        }
+        let days = hours / 24
+        if days < 30 {
+            return "\(days)d ago"
+        }
+        let months = days / 30
+        return "\(months)mo ago"
     }
 
     private func findEchoes() {

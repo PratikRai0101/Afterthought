@@ -875,7 +875,7 @@ private struct ConnectionLine: View {
             style: StrokeStyle(
                 lineWidth: isReviving ? lineWidth + 2 : (isDragging ? lineWidth + 1 : lineWidth),
                 lineCap: isDashed ? .round : .butt,
-                dash: isDashed ? [2, 6] : []
+                dash: isDashed ? [8, 4] : []
             )
         )
         .foregroundColor(isReviving ? Color.accentColor.opacity(0.9) : color.opacity(isDragging ? 1.0 : 0.7))
