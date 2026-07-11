@@ -143,16 +143,16 @@ struct SidebarView: View {
                 Text("New Project")
                     .font(.system(size: 12, weight: .medium))
             }
-            .foregroundColor(.secondary)
+            .foregroundColor(isHovered ? .primary : .secondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1)
+                    .strokeBorder(isHovered ? Color.accentColor.opacity(0.6) : Color.secondary.opacity(0.3), lineWidth: 1)
                     .background(
                         RoundedRectangle(cornerRadius: 8)
-                            .fill(isHovered ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+                            .fill(isHovered ? Color.accentColor.opacity(0.1) : Color.clear)
                     )
             )
             .contentShape(Rectangle())
