@@ -11,6 +11,10 @@ struct SettingsView: View {
     @State private var connectionStatus: ConnectionStatus = .unknown
     @State private var pendingSyncCount = 0
     @State private var failedSyncCount = 0
+    @State private var isLoadingDemo = false
+    @State private var isClearingDemo = false
+    @State private var demoFeedback: String?
+    @State private var demoFeedbackIsError = false
 
     enum ConnectionStatus: String {
         case connected = "Connected"
@@ -88,13 +92,32 @@ struct SettingsView: View {
             Section("Demo Data") {
                 Text("Load demo fragments and sessions for the hackathon demo.")
                     .foregroundStyle(.secondary)
-                HStack {
+
+                HStack(spacing: 12) {
+                    if isLoadingDemo {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
                     Button("Load Demo Memories") {
                         Task { await loadDemoMemories() }
+                    }
+                    .disabled(isLoadingDemo || isClearingDemo)
+
+                    if isClearingDemo {
+                        ProgressView()
+                            .controlSize(.small)
                     }
                     Button("Clear Demo Memories") {
                         Task { await clearDemoMemories() }
                     }
+                    .disabled(isLoadingDemo || isClearingDemo)
+                }
+
+                if let feedback = demoFeedback {
+                    Text(feedback)
+                        .font(.caption)
+                        .foregroundStyle(demoFeedbackIsError ? .red : .green)
+                        .transition(.opacity)
                 }
             }
 
@@ -106,6 +129,7 @@ struct SettingsView: View {
             }
         }
         .padding()
+        .animation(.easeOut(duration: 0.2), value: demoFeedback)
     }
 
     private var aboutTab: some View {
@@ -199,11 +223,14 @@ struct SettingsView: View {
     }
 
     private func loadDemoMemories() async {
+        isLoadingDemo = true
+        demoFeedback = nil
+
         let seedService = DemoSeedService()
         let demoName = "Supermemory Hackathon Demo"
 
         let existingDescriptor = FetchDescriptor<Project>(
-            predicate: #Predicate { $0.name == "Supermemory Hackathon Demo" }
+            predicate: #Predicate { $0.name == demoName }
         )
         let existingProjects: [Project]
         do {
@@ -212,6 +239,8 @@ struct SettingsView: View {
             existingProjects = []
         }
         if !existingProjects.isEmpty {
+            demoFeedback = "Demo project already loaded."
+            isLoadingDemo = false
             return
         }
 
@@ -221,6 +250,9 @@ struct SettingsView: View {
         let savedURL = UserDefaults.standard.string(forKey: "supermemory_base_url") ?? "http://localhost:6767"
         let savedKey = UserDefaults.standard.string(forKey: "supermemory_api_key") ?? ""
         let client = SupermemoryClient(baseURL: savedURL, apiKey: savedKey)
+
+        var successCount = 0
+        var failCount = 0
 
         for seed in seedService.fragments {
             let fragment = IdeaFragment(
@@ -260,15 +292,29 @@ struct SettingsView: View {
                 )
                 fragment.supermemoryId = response.id
                 fragment.syncState = SyncState.synced.rawValue
+                successCount += 1
             } catch {
                 fragment.syncState = SyncState.syncFailed.rawValue
+                failCount += 1
             }
         }
 
         try? modelContext.save()
+
+        if failCount == 0 {
+            demoFeedback = "Loaded \(successCount) demo memories."
+            demoFeedbackIsError = false
+        } else {
+            demoFeedback = "Loaded \(successCount) memories, \(failCount) failed to sync."
+            demoFeedbackIsError = true
+        }
+        isLoadingDemo = false
     }
 
     private func clearDemoMemories() async {
+        isClearingDemo = true
+        demoFeedback = nil
+
         let savedURL = UserDefaults.standard.string(forKey: "supermemory_base_url") ?? "http://localhost:6767"
         let savedKey = UserDefaults.standard.string(forKey: "supermemory_api_key") ?? ""
         let client = SupermemoryClient(baseURL: savedURL, apiKey: savedKey)
@@ -280,20 +326,30 @@ struct SettingsView: View {
         do {
             demoProjects = try modelContext.fetch(projectDescriptor)
         } catch {
+            demoFeedback = "Error fetching demo data."
+            demoFeedbackIsError = true
+            isClearingDemo = false
             return
         }
 
+        var clearedCount = 0
+
         for project in demoProjects {
-            for fragment in project.fragments {
+            let fragments = project.fragments
+            for fragment in fragments {
                 if let smId = fragment.supermemoryId {
-                    try? await client.deleteDocument(id: smId)
+                    _ = try? await client.deleteDocument(id: smId)
                 }
                 modelContext.delete(fragment)
+                clearedCount += 1
             }
             modelContext.delete(project)
         }
 
         try? modelContext.save()
-        loadSyncCounts()
+
+        demoFeedback = "Cleared \(clearedCount) demo memories."
+        demoFeedbackIsError = false
+        isClearingDemo = false
     }
 }
