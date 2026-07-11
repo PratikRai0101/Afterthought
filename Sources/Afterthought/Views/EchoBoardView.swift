@@ -28,6 +28,8 @@ struct EchoBoardView: View {
     @State private var particleProgress: CGFloat?
     @State private var particleEchoId: String?
     @State private var isCurrentThoughtPulsing = false
+    @State private var canvasScale: CGFloat = 1.0
+    @State private var canvasScaleEnd: CGFloat = 1.0
 
     private let scoreService = RevivalScoreService()
 
@@ -85,12 +87,18 @@ struct EchoBoardView: View {
                     .foregroundStyle(.green)
             }
 
-            if canvasOffsetEnd != .zero || !echoPositionsEnd.isEmpty {
+            if canvasOffsetEnd != .zero || !echoPositionsEnd.isEmpty || canvasScaleEnd != 1.0 {
                 Button(action: resetLayout) {
                     Image(systemName: "arrow.counterclockwise")
                         .help("Reset layout")
                 }
                 .buttonStyle(.plain)
+            }
+
+            if canvasScale != 1.0 {
+                Text("\(Int(canvasScale * 100))%")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal)
@@ -160,11 +168,15 @@ struct EchoBoardView: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .gesture(panGesture)
+                    .gesture(magnifyGesture)
 
-                connectionLines(center: center, canvasSize: geometry.size)
-                revivalParticle(center: center, canvasSize: geometry.size)
-                currentThoughtCard(center: center)
-                echoCards(center: center, canvasSize: geometry.size)
+                ZStack {
+                    connectionLines(center: center, canvasSize: geometry.size)
+                    revivalParticle(center: center, canvasSize: geometry.size)
+                    currentThoughtCard(center: center)
+                    echoCards(center: center, canvasSize: geometry.size)
+                }
+                .scaleEffect(canvasScale, anchor: .center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -215,6 +227,18 @@ struct EchoBoardView: View {
                     height: canvasOffsetEnd.height + value.translation.height
                 )
                 canvasOffset = canvasOffsetEnd
+            }
+    }
+
+    private var magnifyGesture: some Gesture {
+        MagnifyGesture(minimumScaleDelta: 0.05)
+            .onChanged { value in
+                let newScale = min(max(canvasScaleEnd * value.magnification, 0.4), 2.0)
+                canvasScale = newScale
+            }
+            .onEnded { value in
+                canvasScaleEnd = min(max(canvasScaleEnd * value.magnification, 0.4), 2.0)
+                canvasScale = canvasScaleEnd
             }
     }
 
@@ -483,6 +507,8 @@ struct EchoBoardView: View {
         withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
             canvasOffset = .zero
             canvasOffsetEnd = .zero
+            canvasScale = 1.0
+            canvasScaleEnd = 1.0
             echoPositions = [:]
             echoPositionsEnd = [:]
         }
