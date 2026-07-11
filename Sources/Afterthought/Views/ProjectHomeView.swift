@@ -8,7 +8,6 @@ struct ProjectHomeView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var currentThought = ""
     @State private var showFastCapture = false
-    @State private var showEchoBoard = false
     @State private var recoverySession: RecoverySession?
 
     var body: some View {
@@ -23,10 +22,8 @@ struct ProjectHomeView: View {
             .padding(32)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $showEchoBoard) {
-            if let session = recoverySession {
-                EchoBoardView(session: session)
-            }
+        .sheet(item: $recoverySession) { session in
+            EchoBoardView(session: session)
         }
         .sheet(isPresented: $showFastCapture) {
             FastCaptureView(project: project)
@@ -197,6 +194,7 @@ struct ProjectHomeView: View {
                         }
                         .padding(.horizontal)
                         .padding(.vertical, 4)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -209,7 +207,6 @@ struct ProjectHomeView: View {
 
     private func openSession(_ session: RecoverySession) {
         recoverySession = session
-        showEchoBoard = true
     }
 
     private func relativeTime(from date: Date) -> String {
@@ -243,7 +240,6 @@ struct ProjectHomeView: View {
         session.syncState = SyncState.pendingSync.rawValue
         modelContext.insert(session)
         recoverySession = session
-        showEchoBoard = true
 
         currentThought = ""
     }
