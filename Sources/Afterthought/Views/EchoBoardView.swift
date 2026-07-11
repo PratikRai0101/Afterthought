@@ -18,6 +18,10 @@ struct EchoBoardView: View {
     @State private var showRevivalToast = false
     @State private var revivedText = ""
 
+    @State private var canvasOffset: CGSize = .zero
+    @State private var echoPositions: [String: CGSize] = [:]
+    @State private var draggingEchoId: String?
+
     private let scoreService = RevivalScoreService()
 
     var body: some View {
@@ -72,6 +76,14 @@ struct EchoBoardView: View {
                 Text("\(revivedIds.count) revived")
                     .font(.caption)
                     .foregroundStyle(.green)
+            }
+
+            if canvasOffset != .zero || !echoPositions.isEmpty {
+                Button(action: resetLayout) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .help("Reset layout")
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal)
@@ -130,10 +142,17 @@ struct EchoBoardView: View {
 
     private var canvasView: some View {
         GeometryReader { geometry in
-            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            let center = CGPoint(
+                x: geometry.size.width / 2 + canvasOffset.width,
+                y: geometry.size.height / 2 + canvasOffset.height
+            )
             let radius = min(geometry.size.width, geometry.size.height) * 0.32
 
             ZStack {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(panGesture)
+
                 connectionLines(center: center, radius: radius)
                 currentThoughtCard(center: center)
                 echoCards(center: center, radius: radius)
@@ -142,12 +161,31 @@ struct EchoBoardView: View {
         }
     }
 
+    // MARK: - Pan Gesture
+
+    private var panGesture: some Gesture {
+        DragGesture(minimumDistance: 5)
+            .onChanged { value in
+                guard draggingEchoId == nil else { return }
+                canvasOffset = value.translation
+            }
+            .onEnded { value in
+                guard draggingEchoId == nil else { return }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    canvasOffset = value.translation
+                }
+            }
+    }
+
+    // MARK: - Connection Lines
+
     private func connectionLines(center: CGPoint, radius: CGFloat) -> some View {
         ForEach(Array(visibleEchoes.enumerated()), id: \.element.id) { index, echo in
             let angle = angleForIndex(index, total: visibleEchoes.count)
+            let echoOffset = echoPositions[echo.id] ?? .zero
             let echoCenter = CGPoint(
-                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle),
-                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle)
+                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle) + echoOffset.width,
+                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle) + echoOffset.height
             )
 
             Path { path in
@@ -182,6 +220,8 @@ struct EchoBoardView: View {
         }
     }
 
+    // MARK: - Current Thought Card
+
     private func currentThoughtCard(center: CGPoint) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Current Thought")
@@ -211,16 +251,36 @@ struct EchoBoardView: View {
         .position(center)
     }
 
+    // MARK: - Echo Cards
+
     private func echoCards(center: CGPoint, radius: CGFloat) -> some View {
         ForEach(Array(visibleEchoes.enumerated()), id: \.element.id) { index, echo in
             let angle = angleForIndex(index, total: visibleEchoes.count)
+            let echoOffset = echoPositions[echo.id] ?? .zero
             let echoCenter = CGPoint(
-                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle),
-                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle)
+                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle) + echoOffset.width,
+                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle) + echoOffset.height
             )
 
             echoCardView(echo: echo, isRevived: revivedIds.contains(echo.fragmentId))
                 .position(echoCenter)
+                .gesture(
+                    DragGesture(minimumDistance: 5)
+                        .onChanged { value in
+                            draggingEchoId = echo.id
+                        }
+                        .onEnded { value in
+                            let currentOffset = echoPositions[echo.id] ?? .zero
+                            let newOffset = CGSize(
+                                width: currentOffset.width + value.translation.width,
+                                height: currentOffset.height + value.translation.height
+                            )
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                echoPositions[echo.id] = newOffset
+                            }
+                            draggingEchoId = nil
+                        }
+                )
                 .onTapGesture {
                     selectedEcho = echo
                     showDetail = true
@@ -307,6 +367,8 @@ struct EchoBoardView: View {
         )
         .shadow(color: .black.opacity(isRevived ? 0.15 : 0.08), radius: isRevived ? 10 : 4, y: isRevived ? 3 : 1)
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
+        .scaleEffect(draggingEchoId == echo.id ? 1.05 : 1.0)
+        .animation(.easeOut(duration: 0.15), value: draggingEchoId == echo.id)
     }
 
     // MARK: - Halftone Pattern
@@ -357,6 +419,13 @@ struct EchoBoardView: View {
         let startAngle = -CGFloat.pi / 2
         let segment = 2 * CGFloat.pi / CGFloat(max(total, 1))
         return startAngle + segment * CGFloat(index)
+    }
+
+    private func resetLayout() {
+        withAnimation(.easeOut(duration: 0.3)) {
+            canvasOffset = .zero
+            echoPositions = [:]
+        }
     }
 
     // MARK: - Actions
