@@ -274,7 +274,7 @@ struct EchoBoardView: View {
         switch echo.confidenceLabel {
         case .strong: return 2.5
         case .possible: return 2.0
-        case .faint: return 1.5
+        case .faint: return 2.0
         }
     }
 
@@ -283,7 +283,7 @@ struct EchoBoardView: View {
         switch echo.confidenceLabel {
         case .strong: return .accentColor
         case .possible: return .orange
-        case .faint: return .gray
+        case .faint: return Color.accentColor.opacity(0.4)
         }
     }
 
@@ -630,7 +630,7 @@ struct EchoBoardView: View {
         candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
 
         echoes = Array(candidateEchoes
-            .filter { $0.confidenceScore >= 0.45 }
+            .filter { $0.confidenceScore >= 0.3 }
             .prefix(5))
 
         isLoading = false
@@ -707,11 +707,9 @@ struct EchoBoardView: View {
                 .lowercased()
             let matchCount = queryWords.filter { searchable.contains($0) }.count
 
-            guard matchCount > 0 else { continue }
+            guard matchCount >= 2 else { continue }
 
-            let matchRatio = Double(matchCount) / Double(queryWords.count)
-            guard matchRatio >= 0.5 else { continue }
-
+            let semanticMatch = min(Double(matchCount) / 5.0, 1.0)
             let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
             let projectId = fragment.project?.id.uuidString ?? ""
 
@@ -722,7 +720,7 @@ struct EchoBoardView: View {
             let daysSince = Calendar.current.dateComponents([.day], from: fragment.createdAt, to: Date()).day ?? 30
 
             let score = scoreService.computeScore(from: RevivalScoreInput(
-                semanticMatch: matchRatio,
+                semanticMatch: semanticMatch,
                 thoughtType: thoughtType,
                 projectRelevanceScope: relevanceScope,
                 daysSinceLastRevivalOrCreation: daysSince,
@@ -877,10 +875,10 @@ private struct ConnectionLine: View {
             style: StrokeStyle(
                 lineWidth: isReviving ? lineWidth + 2 : (isDragging ? lineWidth + 1 : lineWidth),
                 lineCap: .round,
-                dash: isDashed ? [10, 6] : []
+                dash: isDashed ? [8, 5] : []
             )
         )
-        .foregroundColor(isReviving ? Color.accentColor.opacity(0.9) : color.opacity(isDragging ? 1.0 : 0.8))
+        .foregroundColor(isReviving ? Color.accentColor.opacity(0.9) : color.opacity(isDragging ? 1.0 : 0.85))
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isDragging)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isReviving)
     }
