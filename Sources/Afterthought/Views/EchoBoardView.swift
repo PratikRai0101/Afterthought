@@ -1022,48 +1022,169 @@ struct EchoItem: Identifiable, Sendable {
 
 struct FragmentDetailSheet: View {
     let echo: EchoItem
+
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
+    @State private var fragment: IdeaFragment?
+    @State private var isEditing = false
+    @State private var editedDistilled = ""
+    @State private var editedRationale = ""
+    @State private var editedThoughtType: ThoughtType = .spark
+    @State private var isSaving = false
+    @State private var saveError: String?
+    @State private var showSuccess = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Fragment Detail")
+                Text(isEditing ? "Edit Fragment" : "Fragment Detail")
                     .font(.title2)
                     .fontWeight(.semibold)
                 Spacer()
+                if fragment != nil && isEditing {
+                    Button("Cancel") { cancelEdit() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                }
+                Button(isEditing ? "Save" : "Edit") {
+                    if isEditing { saveChanges() } else { startEditing() }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isSaving)
                 Button("Close") { dismiss() }
+                    .buttonStyle(.plain)
             }
 
-            detailRow("Distilled Fragment", echo.title)
-            detailRow("Rationale", echo.rationale)
-            detailRow("Confidence", echo.confidenceLabel.rawValue)
-            detailRow("Score", String(format: "%.2f", echo.confidenceScore))
-            detailRow("Thought Type", echo.thoughtType)
-            detailRow("Session Memory", echo.isSessionMemory ? "Yes" : "No")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    screenshotPreview
 
-            if let title = echo.sourceTitle {
-                detailRow("Source Title", title)
-            }
-            if let url = echo.sourceURL {
-                detailRow("Source URL", url)
-            }
-            if let path = echo.screenshotPath {
-                detailRow("Screenshot", path)
-            }
-            if let text = echo.sourceText {
-                detailRow("Source Text", text)
-            }
-            if let smId = echo.supermemoryId {
-                detailRow("Supermemory ID", smId)
-            }
+                    if isEditing {
+                        editableFields
+                    } else {
+                        readOnlyFields
+                    }
 
-            Spacer()
+                    metadataFields
+                }
+            }
         }
         .padding()
-        .frame(width: 420, height: 500)
+        .frame(width: 480, height: 580)
+        .overlay(alignment: .top) {
+            if showSuccess {
+                Text("Changes saved")
+                    .font(.body)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .shadow(radius: 4)
+                    .padding(.top, 10)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .task {
+            fragment = fetchFragment()
+        }
     }
 
-    private func detailRow(_ label: String, _ value: String) -> some View {
+    private func fetchFragment() -> IdeaFragment? {
+        let targetId = echo.fragmentId
+        let descriptor = FetchDescriptor<IdeaFragment>(
+            predicate: #Predicate { $0.id == targetId }
+        )
+        return try? modelContext.fetch(descriptor).first
+    }
+
+    // MARK: - Screenshot Preview
+
+    @ViewBuilder
+    private var screenshotPreview: some View {
+        if let path = echo.screenshotPath ?? fragment?.screenshotPath,
+           let image = NSImage(contentsOfFile: path) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+        }
+    }
+
+    // MARK: - Editable Fields
+
+    private var editableFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Distilled Idea Fragment")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: $editedDistilled)
+                    .font(.body)
+                    .frame(minHeight: 50)
+                    .padding(6)
+                    .background(Color(nsColor: .controlBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Capture Rationale")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: $editedRationale)
+                    .font(.body)
+                    .frame(minHeight: 50)
+                    .padding(6)
+                    .background(Color(nsColor: .controlBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Thought Type")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("", selection: $editedThoughtType) {
+                    ForEach(ThoughtType.allCases, id: \.self) { type in
+                        Text(type.rawValue).tag(type)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+    }
+
+    // MARK: - Read-Only Fields
+
+    private var readOnlyFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            fieldRow("Distilled Fragment", echo.title)
+            fieldRow("Rationale", echo.rationale)
+            fieldRow("Thought Type", echo.thoughtType)
+            fieldRow("Confidence", echo.confidenceLabel.rawValue)
+            fieldRow("Score", String(format: "%.2f", echo.confidenceScore))
+        }
+    }
+
+    private var metadataFields: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            if let title = echo.sourceTitle { metaRow("Source Title", title) }
+            if let url = echo.sourceURL { metaRow("Source URL", url) }
+            if let text = echo.sourceText { metaRow("Source Text", text) }
+            if let smId = echo.supermemoryId { metaRow("Supermemory ID", smId) }
+            if let fragment {
+                metaRow("Created", fragment.createdAt.formatted(date: .abbreviated, time: .shortened))
+                metaRow("Status", fragment.status)
+                metaRow("Sync", fragment.syncState)
+            }
+        }
+    }
+
+    private func fieldRow(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.caption)
@@ -1071,6 +1192,96 @@ struct FragmentDetailSheet: View {
             Text(value)
                 .font(.body)
                 .textSelection(.enabled)
+        }
+    }
+
+    private func metaRow(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 100, alignment: .leading)
+            Text(value)
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .textSelection(.enabled)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func startEditing() {
+        editedDistilled = fragment?.distilledIdeaFragment ?? echo.title
+        editedRationale = fragment?.captureRationale ?? echo.rationale
+        editedThoughtType = ThoughtType(rawValue: fragment?.thoughtType ?? echo.thoughtType) ?? .spark
+        withAnimation { isEditing = true }
+    }
+
+    private func cancelEdit() {
+        withAnimation { isEditing = false }
+    }
+
+    private func saveChanges() {
+        guard let fragment else { return }
+        isSaving = true
+        saveError = nil
+
+        fragment.distilledIdeaFragment = editedDistilled.trimmingCharacters(in: .whitespacesAndNewlines)
+        fragment.captureRationale = editedRationale.trimmingCharacters(in: .whitespacesAndNewlines)
+        fragment.thoughtType = editedThoughtType.rawValue
+        fragment.updatedAt = Date()
+        fragment.syncState = SyncState.pendingSync.rawValue
+
+        try? modelContext.save()
+
+        Task {
+            await resyncFragment(fragment)
+            await MainActor.run {
+                isSaving = false
+                isEditing = false
+                showSuccessToast()
+            }
+        }
+    }
+
+    private func resyncFragment(_ fragment: IdeaFragment) async {
+        let savedURL = UserDefaults.standard.string(forKey: "supermemory_base_url") ?? "http://localhost:6767"
+        let savedKey = UserDefaults.standard.string(forKey: "supermemory_api_key") ?? ""
+        let client = SupermemoryClient(baseURL: savedURL, apiKey: savedKey)
+
+        if let smId = fragment.supermemoryId {
+            _ = try? await client.deleteDocument(id: smId)
+        }
+
+        do {
+            let content = "\(fragment.distilledIdeaFragment)\n\(fragment.captureRationale)\n\(fragment.sourceText ?? "")"
+            let metadata: [String: String] = [
+                "kind": "idea_fragment",
+                "fragment_id": fragment.id.uuidString,
+                "thought_type": fragment.thoughtType,
+                "status": "available",
+                "created_at": ISO8601DateFormatter().string(from: fragment.createdAt),
+            ]
+            let containerTag = "afterthought"
+            let response = try await client.addDocument(
+                content: content,
+                containerTag: containerTag,
+                customId: fragment.id.uuidString,
+                metadata: metadata
+            )
+            fragment.supermemoryId = response.id
+            fragment.syncState = SyncState.synced.rawValue
+        } catch {
+            fragment.syncState = SyncState.syncFailed.rawValue
+        }
+
+        try? modelContext.save()
+    }
+
+    private func showSuccessToast() {
+        showSuccess = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            withAnimation { showSuccess = false }
         }
     }
 }
