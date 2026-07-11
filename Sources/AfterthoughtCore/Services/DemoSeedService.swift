@@ -113,6 +113,24 @@ public final class DemoSeedService: Sendable {
                 sourceType: .text,
                 daysAgo: 5
             ),
+            SeedFragment(
+                distilledIdeaFragment: "Sketched the echo board layout on paper",
+                captureRationale: "Current thought at center with connected cards around it — feeling good about the spatial metaphor",
+                sourceText: "Paper sketch: center circle labeled 'Current Thought', 5 cards around it with connection lines, traffic-light buttons on each card.",
+                thoughtType: .spark,
+                sourceType: .screenshot,
+                daysAgo: 6
+            ),
+            SeedFragment(
+                distilledIdeaFragment: "Local-First Architecture talk on YouTube",
+                captureRationale: "Great overview of CRDTs and sync patterns for offline-first apps — directly applicable to our approach",
+                sourceText: "Talk covers CRDT-based sync, offline-first data models, and conflict resolution strategies for local-first applications.",
+                sourceTitle: "Local-First Architecture Patterns",
+                sourceURL: "https://youtube.com/watch?v=local_first_arch",
+                thoughtType: .reference,
+                sourceType: .video,
+                daysAgo: 12
+            ),
         ]),
 
         SeedProject(name: "Product Design Explorations", description: "UX patterns and design thinking", fragments: [
@@ -152,6 +170,24 @@ public final class DemoSeedService: Sendable {
                 sourceType: .url,
                 daysAgo: 15
             ),
+            SeedFragment(
+                distilledIdeaFragment: "Wireframed the Fast Capture drop zone",
+                captureRationale: "Drop zone should feel like a command pad, not a form — let users paste, drag, or type without friction",
+                sourceText: "UX wireframe: full-width drop zone with dashed border, placeholder text 'Drop a screenshot, paste a link or write a thought…'",
+                thoughtType: .direction,
+                sourceType: .screenshot,
+                daysAgo: 4
+            ),
+            SeedFragment(
+                distilledIdeaFragment: "Dribbble shot: Memory Board UI concept",
+                captureRationale: "Beautiful take on spatial memory UI — cards arranged around a center node with subtle connections",
+                sourceText: "Dribbble concept showing a radial memory board with connected cards, subtle glow effects, and a clean dark theme.",
+                sourceTitle: "Memory Board Concept on Dribbble",
+                sourceURL: "https://dribbble.com/shots/memory-board-concept",
+                thoughtType: .lead,
+                sourceType: .url,
+                daysAgo: 20
+            ),
         ]),
     ]
 
@@ -166,29 +202,50 @@ public final class DemoSeedService: Sendable {
             daysAgo: 45
         ),
         SeedFragment(
-            distilledIdeaFragment: "Sketched a homescreen widget for daily prompts",
-            captureRationale: "Daily prompt widget could be the entry point for Fast Capture — tap to speak or type",
-            sourceText: "Shows one prompt like 'What caught your eye today?', tap to expand into full capture.",
+            distilledIdeaFragment: "Widget prototype for daily thought prompts",
+            captureRationale: "Daily prompt widget could be the entry point for Fast Capture — tap to speak or type before the thought vanishes",
+            sourceText: "Widget shows one prompt like 'What caught your eye today?', tap to expand into full capture. Passive collection mode.",
             thoughtType: .spark,
             sourceType: .screenshot,
             daysAgo: 8
         ),
         SeedFragment(
-            distilledIdeaFragment: "Why do design tools lack good thought capture?",
+            distilledIdeaFragment: "Building a Second Brain in Obsidian — YouTube",
+            captureRationale: "Popular approach to personal knowledge management, but Obsidian lacks the 'future me' recovery mechanic we're building",
+            sourceText: "Tiago Forte's PARA method adapted for Obsidian — great reference for how people organize knowledge but misses the revival mechanic.",
+            sourceTitle: "Building a Second Brain with Obsidian",
+            sourceURL: "https://youtube.com/watch?v=obsidian_second_brain",
+            thoughtType: .lead,
+            sourceType: .video,
+            daysAgo: 2
+        ),
+        SeedFragment(
+            distilledIdeaFragment: "Tweet: 'We need better apps for unfinished thinking'",
+            captureRationale: "Viral tweet from a designer — validates the problem space. Most tools optimize for finished output, not rough ideas.",
+            sourceText: "Saw a tweet: 'Every app optimizes for the final version. Nobody builds for the half-baked thought.' This is exactly our thesis.",
+            sourceTitle: "Tweet by @designtools",
+            sourceURL: "https://twitter.com/designtools/status/thought_capture",
+            thoughtType: .spark,
+            sourceType: .social,
+            daysAgo: 1
+        ),
+        SeedFragment(
+            distilledIdeaFragment: "Why do design tools lack good thought capture? — YouTube",
             captureRationale: "Figma has commenting but no thought-capture layer. Missed opportunity for design rationale.",
-            sourceText: "Every designer has experienced losing the reasoning behind a design decision.",
+            sourceText: "Every designer has experienced losing the reasoning behind a design decision. This talk explores why.",
             sourceTitle: "Design Rationale in Digital Tools",
+            sourceURL: "https://youtube.com/watch?v=design_rationale",
             thoughtType: .question,
             sourceType: .video,
             daysAgo: 2
         ),
         SeedFragment(
-            distilledIdeaFragment: "Found a great thread on memory systems from an indie hacker",
-            captureRationale: "Interesting take on building personal memory systems as a solo developer — relevant to our approach",
-            sourceText: "Indie hacker built a personal memory system using local embeddings and obsidian-style backlinks.",
-            thoughtType: .lead,
-            sourceType: .social,
-            daysAgo: 1
+            distilledIdeaFragment: "Screenshot of a great UX pattern for capture",
+            captureRationale: "Loom's floating capture button is a great pattern — always accessible, minimal friction. Could adapt this.",
+            sourceText: "Screenshot of Loom's floating capture widget: small circle that expands to recording options on click.",
+            thoughtType: .direction,
+            sourceType: .screenshot,
+            daysAgo: 5
         ),
     ]
 
@@ -198,6 +255,7 @@ public final class DemoSeedService: Sendable {
             revivedFragmentTitles: [
                 "Build a personal memory layer for your browser",
                 "Supermemory: self-hosted memory infrastructure",
+                "Sketched the echo board layout on paper",
             ],
             daysAgo: 3
         ),
@@ -205,6 +263,7 @@ public final class DemoSeedService: Sendable {
             currentThought: "What if my browser bookmarks could resurface based on what I'm thinking about right now?",
             revivedFragmentTitles: [
                 "Try radial canvas layouts for thought connections",
+                "Dribbble shot: Memory Board UI concept",
             ],
             daysAgo: 7
         ),
@@ -213,8 +272,17 @@ public final class DemoSeedService: Sendable {
             revivedFragmentTitles: [
                 "Designing a meaningful capture rationale prompt",
                 "AI writing tools need better thought capture",
+                "Wireframed the Fast Capture drop zone",
             ],
             daysAgo: 1
+        ),
+        SeedSession(
+            currentThought: "Should I use local embeddings or a cloud API for semantic search in a memory tool?",
+            revivedFragmentTitles: [
+                "Local-First Architecture talk on YouTube",
+                "Can local-first AI run on-device for personal knowledge retrieval?",
+            ],
+            daysAgo: 2
         ),
     ]
 
