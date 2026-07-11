@@ -12,7 +12,7 @@ struct ProjectHomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 headerView
                 findEchoesSection
                 fastCaptureSection
@@ -65,8 +65,7 @@ struct ProjectHomeView: View {
             }
         }
         .padding()
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .cardStyle()
     }
 
     private var fastCaptureSection: some View {
@@ -84,6 +83,7 @@ struct ProjectHomeView: View {
             }
             .buttonStyle(.plain)
         }
+        .cardStyle()
     }
 
     private var recentActivitySection: some View {
@@ -149,8 +149,7 @@ struct ProjectHomeView: View {
             }
         }
         .padding()
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .cardStyle()
     }
 
     private var recentSessionsSection: some View {
@@ -201,8 +200,7 @@ struct ProjectHomeView: View {
             }
         }
         .padding()
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .cardStyle()
     }
 
     private func openSession(_ session: RecoverySession) {
@@ -255,5 +253,26 @@ struct ProjectHomeView: View {
         case "video": return "video"
         default: return "doc"
         }
+    }
+}
+
+// MARK: - Card Style
+
+private struct CardStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.secondary.opacity(0.15), lineWidth: 0.5)
+            )
+    }
+}
+
+private extension View {
+    func cardStyle() -> some View {
+        modifier(CardStyle())
     }
 }
