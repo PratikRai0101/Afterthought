@@ -36,14 +36,23 @@ struct InboxView: View {
 
         if fragments.isEmpty {
             VStack(spacing: 12) {
-                Image(systemName: "tray")
-                    .font(.system(size: 36))
-                    .foregroundStyle(.secondary)
+                ZStack {
+                    Circle()
+                        .fill(Color.accentColor.opacity(0.08))
+                        .frame(width: 80, height: 80)
+                    Image(systemName: "tray")
+                        .font(.system(size: 44))
+                        .foregroundStyle(Color.accentColor.opacity(0.6))
+                }
+                .padding(.bottom, 8)
+
                 Text("Inbox is empty")
                     .font(.title3)
                     .foregroundStyle(.secondary)
-                Text("Captures without a project will appear here.")
-                    .foregroundStyle(.secondary)
+                Text("Capture thoughts, links, and screenshots. They'll appear here.")
+                    .font(.callout)
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

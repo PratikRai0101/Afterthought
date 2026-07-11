@@ -35,14 +35,25 @@ struct ContentView: View {
 
     private var emptyStateView: some View {
         VStack(spacing: 16) {
-            Image(systemName: "brain.head.profile")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
+            ZStack {
+                Circle()
+                    .fill(Color.accentColor.opacity(0.08))
+                    .frame(width: 96, height: 96)
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 56))
+                    .foregroundStyle(Color.accentColor.opacity(0.6))
+            }
+            .padding(.bottom, 8)
+
             Text("Afterthought")
                 .font(.title)
                 .fontWeight(.semibold)
             Text("Select a project or open Inbox to get started")
                 .foregroundStyle(.secondary)
+            Text("Press \u{2318}N to capture your first thought")
+                .font(.callout)
+                .foregroundStyle(.tertiary)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
