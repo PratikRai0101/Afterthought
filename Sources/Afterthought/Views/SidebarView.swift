@@ -27,11 +27,13 @@ struct SidebarView: View {
 
             Spacer()
 
-            settingsButton
+            VStack(spacing: 8) {
+                settingsButton
 
-            connectionStatus
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                connectionStatus
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
         .frame(minWidth: 180, idealWidth: 200)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -181,13 +183,13 @@ struct SidebarView: View {
                     .font(.body)
                 Spacer()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 8)
                     .fill(isHovered ? Color(nsColor: .controlBackgroundColor) : Color.clear)
             )
-            .foregroundColor(.secondary)
+            .foregroundColor(.primary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
