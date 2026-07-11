@@ -743,26 +743,14 @@ private struct EchoCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .top) {
-                if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 150)
-                        .clipped()
-                        .opacity(0.72)
-                        .saturation(0.25)
-                        .contrast(1.25)
-                } else {
-                    Color.white
-                        .frame(height: 150)
-                }
+                screenshotArea
 
-                HStack(spacing: 7) {
-                    actionDot(color: .red, help: "Not Now", action: onNotNow)
-                    actionDot(color: .yellow, help: "Details", action: onDetails)
-                    actionDot(color: .green, help: "Revive", action: onRevive)
+                HStack(spacing: 0) {
+                    MorphButton(color: .red, label: "Not Now", isRevived: false, action: onNotNow)
+                    MorphButton(color: .yellow, label: "Details", isRevived: false, action: onDetails)
+                    MorphButton(color: .green, label: "Revive", isRevived: isRevived, action: onRevive)
                 }
-                .padding(.top, 8)
+                .padding(.top, 10)
             }
             .frame(height: 150)
             .overlay(Rectangle().stroke(Color.orange.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
@@ -818,16 +806,31 @@ private struct EchoCardView: View {
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.75 : 1.0)
     }
 
-    private func actionDot(color: Color, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Circle()
-                .fill(color)
-                .frame(width: 14, height: 14)
-                .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.5))
+    @ViewBuilder
+    private var screenshotArea: some View {
+        if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(height: 150)
+                .clipped()
+                .opacity(0.72)
+                .saturation(0.25)
+                .contrast(1.25)
+        } else {
+            ZStack {
+                Color.white
+                VStack(spacing: 6) {
+                    Image(systemName: "photo")
+                        .font(.system(size: 22))
+                        .foregroundColor(.orange.opacity(0.4))
+                    Text("No media")
+                        .font(.caption2)
+                        .foregroundColor(.orange.opacity(0.35))
+                }
+            }
+            .frame(height: 150)
         }
-        .buttonStyle(.plain)
-        .help(help)
-        .disabled(isRevived && help == "Revive")
     }
 
     private func halftonePattern(color: Color, density: CGFloat) -> some View {
@@ -848,6 +851,61 @@ private struct EchoCardView: View {
                         context.fill(Path(ellipseIn: rect), with: .color(color))
                     }
                 }
+            }
+        }
+    }
+}
+
+// MARK: - Morph Button
+
+private struct MorphButton: View {
+    let color: Color
+    let label: String
+    let isRevived: Bool
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    private let dotSize: CGFloat = 14
+    private let pillHeight: CGFloat = 24
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 0) {
+                Circle()
+                    .fill(color)
+                    .frame(width: dotSize, height: dotSize)
+                    .overlay(Circle().stroke(Color.black.opacity(0.2), lineWidth: 0.5))
+
+                if isHovering {
+                    Text(label)
+                        .font(.caption2)
+                        .fontWeight(.medium)
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                }
+            }
+            .frame(height: dotSize)
+            .frame(minWidth: dotSize, idealWidth: isHovering ? nil : dotSize, maxWidth: isHovering ? 120 : dotSize)
+            .background(
+                Capsule()
+                    .fill(isHovering ? color.opacity(0.85) : Color.clear)
+                    .overlay(
+                        Capsule()
+                            .stroke(Color.black.opacity(0.15), lineWidth: 0.5)
+                    )
+            )
+            .clipShape(Capsule())
+            .shadow(color: color.opacity(isHovering ? 0.3 : 0), radius: isHovering ? 4 : 0)
+        }
+        .buttonStyle(.plain)
+        .disabled(isRevived)
+        .opacity(isRevived ? 0.4 : 1.0)
+        .onHover { hovering in
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                isHovering = hovering
             }
         }
     }
