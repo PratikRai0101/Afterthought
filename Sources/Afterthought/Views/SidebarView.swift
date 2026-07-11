@@ -13,6 +13,7 @@ struct SidebarView: View {
     @State private var newProjectName = ""
     @State private var newProjectDescription = ""
     @State private var isSupermemoryConnected = false
+    @State private var hoveredItem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -52,7 +53,10 @@ struct SidebarView: View {
     // MARK: - Inbox Button
 
     private var inboxButton: some View {
-        Button(action: {
+        let isHovered = hoveredItem == "inbox"
+        let isSelected = showInbox
+
+        return Button(action: {
             showInbox = true
             selectedProject = nil
         }) {
@@ -66,11 +70,19 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(showInbox ? Color.accentColor.opacity(0.15) : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isSelected ? Color.accentColor : (isHovered ? Color(nsColor: .controlBackgroundColor) : Color.clear))
+            )
+            .foregroundColor(isSelected ? .white : .primary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.1)) {
+                hoveredItem = hovering ? "inbox" : nil
+            }
+        }
     }
 
     // MARK: - Projects Section
@@ -86,7 +98,10 @@ struct SidebarView: View {
     }
 
     private func projectButton(_ project: Project) -> some View {
-        Button(action: {
+        let isHovered = hoveredItem == project.id.uuidString
+        let isSelected = selectedProject?.id == project.id
+
+        return Button(action: {
             selectedProject = project
             showInbox = false
         }) {
@@ -95,20 +110,22 @@ struct SidebarView: View {
                     .font(.body)
                     .lineLimit(1)
                 Spacer()
-                if selectedProject?.id == project.id {
-                    Text("*")
-                        .font(.body)
-                        .fontWeight(.bold)
-                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(selectedProject?.id == project.id ? Color.accentColor : Color.clear)
-            .foregroundColor(selectedProject?.id == project.id ? .white : .primary)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isSelected ? Color.accentColor : (isHovered ? Color(nsColor: .controlBackgroundColor) : Color.clear))
+            )
+            .foregroundColor(isSelected ? .white : .primary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.1)) {
+                hoveredItem = hovering ? project.id.uuidString : nil
+            }
+        }
         .contextMenu {
             Button("Delete", role: .destructive) {
                 deleteProject(project)
@@ -117,17 +134,27 @@ struct SidebarView: View {
     }
 
     private var newProjectButton: some View {
-        Button(action: { showNewProject = true }) {
+        let isHovered = hoveredItem == "new_project"
+
+        return Button(action: { showNewProject = true }) {
             HStack(spacing: 6) {
                 Text("+ New Project")
                     .font(.caption)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isHovered ? Color(nsColor: .secondaryLabelColor).opacity(0.12) : Color(nsColor: .controlBackgroundColor))
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.1)) {
+                hoveredItem = hovering ? "new_project" : nil
+            }
+        }
     }
 
     // MARK: - Connection Status
