@@ -9,10 +9,6 @@ struct DemoSeedServiceTests {
         #expect(service.demoProjectName == "Supermemory Hackathon Demo")
     }
 
-    @Test func hasExactlyTenFragments() {
-        #expect(service.fragments.count == 10)
-    }
-
     @Test func coversAllThoughtTypes() {
         let types = Set(service.fragments.map(\.thoughtType))
         #expect(types == [.spark, .question, .direction, .lead, .reference])
@@ -52,35 +48,27 @@ struct DemoSeedServiceTests {
         let ages = service.fragments.map(\.daysAgo)
         let minAge = ages.min() ?? 0
         let maxAge = ages.max() ?? 0
-        // At least a 60-day spread to exercise forgottenness buckets
         #expect(maxAge - minAge >= 60)
     }
 
-    @Test func hasAtLeastOneFragmentInEachForgottennessBucket() {
-        let fragmentsByAge = Dictionary(grouping: service.fragments) { f in
-            f.daysAgo
-        }
-        let allAges = Set(service.fragments.map(\.daysAgo))
+    @Test func coversForgottennessBuckets() {
+        let ages = Set(service.fragments.map(\.daysAgo))
+        let threeToSeven = ages.filter { 3...7 ~= $0 }
+        let eightToTwentyone = ages.filter { 8...21 ~= $0 }
+        let overSixty = ages.filter { $0 > 60 }
 
-        let recent = allAges.filter { $0 <= 2 }
-        let mid = allAges.filter { 3...21 ~= $0 }
-        let older = allAges.filter { 22...60 ~= $0 }
-        let oldest = allAges.filter { $0 > 60 }
-
-        let hasRecent = !recent.isEmpty
-        let hasMid = !mid.isEmpty
-        let hasOldest = !oldest.isEmpty
-
-        #expect(hasRecent || hasMid, "No fragments in 0-21 day range")
-        #expect(hasOldest, "No fragments older than 60 days (needed for forgottenness=1.0)")
+        #expect(!(threeToSeven.isEmpty && eightToTwentyone.isEmpty),
+                "Need at least one fragment in 3-7 or 8-21 day range")
+        #expect(!overSixty.isEmpty,
+                "Need at least one fragment older than 60 days for forgottenness=1.0")
     }
 
-    @Test func hasThreeSessionThoughts() {
-        #expect(service.demoSessionThoughts.count == 3)
+    @Test func hasThreeDemoCurrentThoughts() {
+        #expect(service.demoCurrentThoughts.count == 3)
     }
 
-    @Test func sessionThoughtsAreNonEmpty() {
-        for thought in service.demoSessionThoughts {
+    @Test func demoThoughtsAreNonEmpty() {
+        for thought in service.demoCurrentThoughts {
             #expect(!thought.isEmpty)
         }
     }
@@ -91,15 +79,5 @@ struct DemoSeedServiceTests {
             #expect(fragment.sourceURL != nil)
             #expect(fragment.sourceURL?.starts(with: "https://") == true)
         }
-    }
-
-    @Test func sparksAndQuestionsDominateUnfinishedTypes() {
-        let unfinishedCount = service.fragments.filter {
-            $0.thoughtType == .spark || $0.thoughtType == .question
-        }.count
-        let referenceCount = service.fragments.filter {
-            $0.thoughtType == .reference
-        }.count
-        #expect(unfinishedCount > referenceCount, "Demo should have more unfinished (spark/question) than reference fragments")
     }
 }

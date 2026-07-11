@@ -206,15 +206,10 @@ struct RevivalModelTests {
         #expect(revival.sessionId == sessionId)
     }
 
-    @Test func generatesUUID() {
-        let revival = Revival()
+    @Test func generatesUUIDWithFragmentId() {
+        let fragmentId = UUID()
+        let revival = Revival(fragmentId: fragmentId)
         #expect(!revival.id.uuidString.isEmpty)
-    }
-
-    @Test func hasNilIdsByDefault() {
-        let revival = Revival()
-        #expect(revival.fragmentId == nil)
-        #expect(revival.sessionId == nil)
     }
 }
 

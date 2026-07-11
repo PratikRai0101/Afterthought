@@ -128,7 +128,7 @@ public final class DemoSeedService: Sendable {
         ),
     ]
 
-    public let demoSessionThoughts: [String] = [
+    public let demoCurrentThoughts: [String] = [
         "I want to build a local memory tool that helps people recover half-baked ideas from saved inspiration.",
         "What if my browser bookmarks could resurface based on what I'm thinking about right now?",
         "The hardest part of capturing ideas is remembering why I saved them in the first place.",
