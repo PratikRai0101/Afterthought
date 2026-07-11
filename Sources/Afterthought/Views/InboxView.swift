@@ -84,6 +84,8 @@ struct InboxView: View {
 struct FragmentRowView: View {
     let fragment: IdeaFragment
 
+    @State private var isHovering = false
+
     var body: some View {
         HStack(spacing: 12) {
             screenshotThumbnail
@@ -110,7 +112,16 @@ struct FragmentRowView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(isHovering ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+        )
+        .animation(.easeOut(duration: 0.1), value: isHovering)
+        .onHover { hovering in
+            isHovering = hovering
+        }
     }
 
     @ViewBuilder
