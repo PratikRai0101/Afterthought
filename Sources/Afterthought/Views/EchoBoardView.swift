@@ -24,6 +24,10 @@ struct EchoBoardView: View {
     @State private var echoPositionsEnd: [String: CGSize] = [:]
     @State private var draggingEchoId: String?
     @State private var isDraggingEcho = false
+    @State private var revivingEchoId: String?
+    @State private var particleProgress: CGFloat?
+    @State private var particleEchoId: String?
+    @State private var isCurrentThoughtPulsing = false
 
     private let scoreService = RevivalScoreService()
 
@@ -158,10 +162,38 @@ struct EchoBoardView: View {
                     .gesture(panGesture)
 
                 connectionLines(center: center, canvasSize: geometry.size)
+                revivalParticle(center: center, canvasSize: geometry.size)
                 currentThoughtCard(center: center)
                 echoCards(center: center, canvasSize: geometry.size)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // MARK: - Revival Particle
+
+    @ViewBuilder
+    private func revivalParticle(center: CGPoint, canvasSize: CGSize) -> some View {
+        if let echoId = particleEchoId,
+           let progress = particleProgress,
+           let index = visibleEchoes.firstIndex(where: { $0.id == echoId }) {
+            let echo = visibleEchoes[index]
+            let echoCenter = positionedEchoCenter(
+                index: index,
+                total: visibleEchoes.count,
+                echo: echo,
+                center: center,
+                canvasSize: canvasSize
+            )
+
+            let particleX = center.x + (echoCenter.x - center.x) * progress
+            let particleY = center.y + (echoCenter.y - center.y) * progress
+
+            Circle()
+                .fill(Color.accentColor)
+                .frame(width: 6, height: 6)
+                .shadow(color: Color.accentColor.opacity(0.6), radius: 4)
+                .position(x: particleX, y: particleY)
         }
     }
 
@@ -204,7 +236,8 @@ struct EchoBoardView: View {
                 lineWidth: echoedLineWidth(echo),
                 color: echoLineColor(echo),
                 isDashed: echo.isWeakConnection,
-                isDragging: draggingEchoId == echo.id
+                isDragging: draggingEchoId == echo.id,
+                isReviving: revivingEchoId == echo.id
             )
         }
     }
@@ -259,7 +292,9 @@ struct EchoBoardView: View {
         .frame(width: 520, height: 260)
         .background(Color.white)
         .overlay(Rectangle().stroke(Color.black.opacity(0.65), lineWidth: 1))
+        .scaleEffect(isCurrentThoughtPulsing ? 1.03 : 1.0)
         .position(center)
+        .animation(isCurrentThoughtPulsing ? .easeInOut(duration: 0.6).repeatCount(2, autoreverses: true) : .default, value: isCurrentThoughtPulsing)
     }
 
     private var currentThoughtHalftoneBackground: some View {
@@ -321,6 +356,7 @@ struct EchoBoardView: View {
             EchoCardView(
                 echo: echo,
                 isRevived: revivedIds.contains(echo.fragmentId),
+                isReviving: revivingEchoId == echo.id,
                 isDragging: draggingEchoId == echo.id,
                 onNotNow: { notNowEcho(echo) },
                 onDetails: {
@@ -462,10 +498,60 @@ struct EchoBoardView: View {
         modelContext.insert(revival)
         session.revivals.append(revival)
 
-        revivedIds.insert(echo.fragmentId)
-        revivedText = "Thread revived into this project."
-        showRevivalToast = true
+        let echoId = echo.id
 
+        // Phase 1: Card lifts with glow
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
+            revivingEchoId = echoId
+        }
+
+        // Phase 2: Particle launches from echo toward center
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            particleEchoId = echoId
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                particleProgress = 0.6
+            }
+            // Current thought starts pulsing
+            withAnimation(.easeInOut(duration: 0.6).repeatCount(2, autoreverses: true)) {
+                isCurrentThoughtPulsing = true
+            }
+        }
+
+        // Phase 3: Particle reaches center, card snaps closer, show revived
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+                particleProgress = 1.0
+            }
+
+            revivedIds.insert(echo.fragmentId)
+            revivedText = "Thread revived into this project."
+            showRevivalToast = true
+
+            // Snap the echo card position closer to center
+            let snapOffset = echoPositions[echoId] ?? .zero
+            echoPositionsEnd[echoId] = CGSize(
+                width: snapOffset.width,
+                height: snapOffset.height - 80
+            )
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6, blendDuration: 0.2)) {
+                echoPositions[echoId] = CGSize(
+                    width: snapOffset.width,
+                    height: snapOffset.height - 80
+                )
+            }
+        }
+
+        // Phase 4: Reset animation states
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                revivingEchoId = nil
+                particleEchoId = nil
+                particleProgress = nil
+                isCurrentThoughtPulsing = false
+            }
+        }
+
+        // Toast dismiss
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
                 showRevivalToast = false
@@ -752,6 +838,7 @@ private struct ConnectionLine: View {
     let color: Color
     let isDashed: Bool
     let isDragging: Bool
+    let isReviving: Bool
 
     var body: some View {
         Path { path in
@@ -760,13 +847,14 @@ private struct ConnectionLine: View {
         }
         .stroke(
             style: StrokeStyle(
-                lineWidth: isDragging ? lineWidth + 1 : lineWidth,
+                lineWidth: isReviving ? lineWidth + 2 : (isDragging ? lineWidth + 1 : lineWidth),
                 lineCap: isDashed ? .round : .butt,
                 dash: isDashed ? [2, 6] : []
             )
         )
-        .foregroundColor(color.opacity(isDragging ? 1.0 : 0.7))
+        .foregroundColor(isReviving ? Color.accentColor.opacity(0.9) : color.opacity(isDragging ? 1.0 : 0.7))
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isDragging)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isReviving)
     }
 }
 
@@ -775,6 +863,7 @@ private struct ConnectionLine: View {
 private struct EchoCardView: View {
     let echo: EchoItem
     let isRevived: Bool
+    let isReviving: Bool
     let isDragging: Bool
     let onNotNow: () -> Void
     let onDetails: () -> Void
@@ -785,19 +874,19 @@ private struct EchoCardView: View {
     }
 
     private var scale: CGFloat {
-        isDragging ? 1.08 : 1.0
+        isDragging ? 1.08 : (isReviving ? 1.12 : 1.0)
     }
 
     private var shadowRadius: CGFloat {
-        isDragging ? 16 : (isRevived ? 10 : 4)
+        isDragging ? 16 : (isRevived ? 10 : (isReviving ? 20 : 4))
     }
 
     private var shadowOpacity: Double {
-        isDragging ? 0.25 : (isRevived ? 0.15 : 0.08)
+        isDragging ? 0.25 : (isRevived ? 0.15 : (isReviving ? 0.35 : 0.08))
     }
 
     private var yOffset: CGFloat {
-        isDragging ? -4 : 0
+        isDragging ? -4 : (isReviving ? -8 : 0)
     }
 
     var body: some View {
