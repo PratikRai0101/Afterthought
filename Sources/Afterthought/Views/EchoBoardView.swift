@@ -780,6 +780,10 @@ private struct EchoCardView: View {
     let onDetails: () -> Void
     let onRevive: () -> Void
 
+    private var accentColor: Color {
+        echo.isSessionMemory ? Color(red: 0.3, green: 0.4, blue: 0.9) : .orange
+    }
+
     private var scale: CGFloat {
         isDragging ? 1.08 : 1.0
     }
@@ -809,17 +813,33 @@ private struct EchoCardView: View {
                 .padding(.top, 10)
             }
             .frame(height: 150)
-            .overlay(Rectangle().stroke(Color.orange.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            .overlay(Rectangle().stroke(accentColor.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+
+            if echo.isSessionMemory {
+                HStack(spacing: 4) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.caption2)
+                        .foregroundColor(accentColor)
+                    Text("Previous Session")
+                        .font(.caption2)
+                        .fontWeight(.medium)
+                        .foregroundColor(accentColor)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(accentColor.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
 
             Text(echo.rationale)
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundColor(.orange)
+                .foregroundColor(accentColor)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.orange, lineWidth: 1.5))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(accentColor, lineWidth: 1.5))
 
             Text(echo.title)
                 .font(.body)
@@ -837,13 +857,23 @@ private struct EchoCardView: View {
             Spacer(minLength: 0)
 
             HStack {
-                Text(echo.thoughtType)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundColor(.orange)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.orange, lineWidth: 1.5))
+                if echo.isSessionMemory {
+                    Text("Session")
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundColor(accentColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(accentColor, lineWidth: 1.5))
+                } else {
+                    Text(echo.thoughtType)
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundColor(accentColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(accentColor, lineWidth: 1.5))
+                }
 
                 if isRevived {
                     Image(systemName: "checkmark.circle.fill")
@@ -855,8 +885,8 @@ private struct EchoCardView: View {
         .padding(12)
         .frame(width: 250, height: 350)
         .background(Color.white)
-        .overlay(Rectangle().stroke(Color.orange, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [3, 3])))
-        .shadow(color: .orange.opacity(0.25), radius: shadowRadius, y: isDragging ? 6 : 2)
+        .overlay(Rectangle().stroke(accentColor, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [3, 3])))
+        .shadow(color: accentColor.opacity(0.25), radius: shadowRadius, y: isDragging ? 6 : 2)
         .scaleEffect(scale)
         .offset(y: yOffset)
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.75 : 1.0)
@@ -872,15 +902,15 @@ private struct EchoCardView: View {
                 .clipped()
         } else {
             ZStack {
-                Color.orange.opacity(0.12)
-                orangeHalftoneCanvas
+                accentColor.opacity(0.12)
+                dotHalftoneCanvas(color: accentColor)
                     .opacity(0.6)
             }
             .frame(height: 150)
         }
     }
 
-    private var orangeHalftoneCanvas: some View {
+    private func dotHalftoneCanvas(color: Color) -> some View {
         Canvas { context, size in
             let baseSpacing: CGFloat = 8
             let baseDotRadius: CGFloat = 2.0
@@ -906,7 +936,7 @@ private struct EchoCardView: View {
                         width: radius * 2,
                         height: radius * 2
                     )
-                    context.fill(Path(ellipseIn: rect), with: .color(.orange))
+                    context.fill(Path(ellipseIn: rect), with: .color(color))
                 }
             }
         }
