@@ -1,20 +1,42 @@
 import Foundation
 
+public struct SearchResultChunk: Codable, Sendable {
+    public let content: String
+    public let position: Int?
+    public let isRelevant: Bool?
+    public let score: Double?
+
+    public init(content: String, position: Int? = nil, isRelevant: Bool? = nil, score: Double? = nil) {
+        self.content = content
+        self.position = position
+        self.isRelevant = isRelevant
+        self.score = score
+    }
+}
+
 public struct SearchResult: Codable, Sendable {
-    public let id: String
+    public let id: String?
+    public let documentId: String?
     public let content: String?
     public let memory: String?
+    public let chunks: [SearchResultChunk]?
     public let score: Double?
     public let metadata: [String: String]?
 
+    public var effectiveId: String {
+        id ?? documentId ?? ""
+    }
+
     public var effectiveContent: String {
-        content ?? memory ?? ""
+        content ?? memory ?? chunks?.first?.content ?? ""
     }
 
     public init(id: String, content: String?, memory: String?, score: Double?, metadata: [String: String]?) {
         self.id = id
+        self.documentId = nil
         self.content = content
         self.memory = memory
+        self.chunks = nil
         self.score = score
         self.metadata = metadata
     }

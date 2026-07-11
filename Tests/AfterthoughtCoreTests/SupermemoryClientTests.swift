@@ -65,8 +65,18 @@ struct SupermemoryClientTests {
 
             let responsePayload: [String: Any] = [
                 "results": [
-                    ["id": "mem_1", "content": "result 1", "score": 0.85, "metadata": ["kind": "idea_fragment"]],
-                    ["id": "mem_2", "content": "result 2", "score": 0.45, "metadata": ["kind": "session_memory"]],
+                    [
+                        "documentId": "mem_1",
+                        "chunks": [["content": "result 1", "position": 0, "isRelevant": true, "score": 0.85]],
+                        "score": 0.85,
+                        "metadata": ["kind": "idea_fragment"],
+                    ],
+                    [
+                        "documentId": "mem_2",
+                        "chunks": [["content": "result 2", "position": 0, "isRelevant": true, "score": 0.45]],
+                        "score": 0.45,
+                        "metadata": ["kind": "session_memory"],
+                    ],
                 ]
             ]
             let data = try JSONSerialization.data(withJSONObject: responsePayload)
@@ -77,9 +87,9 @@ struct SupermemoryClientTests {
 
         let result = try await client.search(query: "search query", containerTag: "user:local")
         #expect(result.results.count == 2)
-        #expect(result.results[0].id == "mem_1")
+        #expect(result.results[0].effectiveId == "mem_1")
         #expect(result.results[0].score == 0.85)
-        #expect(result.results[1].id == "mem_2")
+        #expect(result.results[1].effectiveId == "mem_2")
         #expect(result.results[1].score == 0.45)
     }
 

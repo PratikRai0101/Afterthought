@@ -404,7 +404,7 @@ struct EchoBoardView: View {
             ))
 
             echoes.append(makeEchoItem(
-                id: result.id,
+                id: result.effectiveId,
                 fragmentId: fragmentId,
                 title: result.metadata?["distilled_idea_fragment"] ?? result.effectiveContent,
                 captureRationale: result.metadata?["capture_rationale"] ?? result.effectiveContent,
@@ -415,7 +415,7 @@ struct EchoBoardView: View {
                 sourceText: result.effectiveContent,
                 sourceTitle: result.metadata?["source_title"],
                 sourceURL: result.metadata?["source_url"],
-                supermemoryId: result.id
+                supermemoryId: result.effectiveId
             ))
         }
         return echoes
