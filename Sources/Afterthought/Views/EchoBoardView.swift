@@ -57,7 +57,8 @@ struct EchoBoardView: View {
             Button("Close") { dismiss() }
 
             Text("Echo Board")
-                .font(.headline)
+                .font(.title2)
+                .fontWeight(.semibold)
 
             Spacer()
 
@@ -74,7 +75,7 @@ struct EchoBoardView: View {
             }
         }
         .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
         .background(Color(nsColor: .controlBackgroundColor))
     }
 
@@ -130,7 +131,7 @@ struct EchoBoardView: View {
     private var canvasView: some View {
         GeometryReader { geometry in
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-            let radius = min(geometry.size.width, geometry.size.height) * 0.3
+            let radius = min(geometry.size.width, geometry.size.height) * 0.32
 
             ZStack {
                 connectionLines(center: center, radius: radius)
@@ -154,30 +155,59 @@ struct EchoBoardView: View {
                 path.addLine(to: echoCenter)
             }
             .stroke(
-                echo.confidenceColor.opacity(revivedIds.contains(echo.fragmentId) ? 0.8 : 0.3),
-                lineWidth: revivedIds.contains(echo.fragmentId) ? 2.5 : echo.lineWidth
+                style: StrokeStyle(
+                    lineWidth: echoedLineWidth(echo),
+                    dash: echo.isWeakConnection ? [8, 4] : []
+                )
             )
+            .foregroundColor(echoLineColor(echo))
+        }
+    }
+
+    private func echoedLineWidth(_ echo: EchoItem) -> CGFloat {
+        if revivedIds.contains(echo.fragmentId) { return 2.5 }
+        switch echo.confidenceLabel {
+        case .strong: return 2.0
+        case .possible: return 1.5
+        case .faint: return 1.0
+        }
+    }
+
+    private func echoLineColor(_ echo: EchoItem) -> Color {
+        if revivedIds.contains(echo.fragmentId) { return .green }
+        switch echo.confidenceLabel {
+        case .strong: return .accentColor
+        case .possible: return .orange
+        case .faint: return .gray
         }
     }
 
     private func currentThoughtCard(center: CGPoint) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: "brain.head.profile")
-                .font(.title2)
+        VStack(alignment: .leading, spacing: 8) {
             Text("Current Thought")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .fontWeight(.medium)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.white.opacity(0.9))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+
             Text(session.currentThought)
                 .font(.body)
                 .fontWeight(.medium)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .frame(maxWidth: 240)
+                .lineLimit(4)
+                .frame(maxWidth: 260)
         }
         .padding(20)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.1), radius: 8, y: 2)
+        .frame(width: 300, height: 180)
+        .background(
+            ZStack {
+                Color(nsColor: .windowBackgroundColor)
+                halftonePattern(color: .black.opacity(0.08), density: 12)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .position(center)
     }
 
@@ -202,24 +232,15 @@ struct EchoBoardView: View {
     private func echoCardView(echo: EchoItem, isRevived: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(echo.confidenceLabel.rawValue)
-                    .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(echo.confidenceColor.opacity(0.2))
+                Text(echo.title.isEmpty ? "Echo" : String(echo.title.prefix(20)))
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.2))
+                    .foregroundColor(.orange)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
-
                 Spacer()
-
-                if echo.isSessionMemory {
-                    Text("Session")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(echo.thoughtType)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
             }
 
             Text(echo.title)
@@ -230,7 +251,19 @@ struct EchoBoardView: View {
             Text(echo.rationale)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .lineLimit(3)
+
+            HStack {
+                Spacer()
+                Text(echo.thoughtType)
+                    .font(.caption2)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.15))
+                    .foregroundColor(.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
 
             if isRevived {
                 HStack {
@@ -259,12 +292,45 @@ struct EchoBoardView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(width: 220)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(
+            ZStack {
+                Color.white
+                halftonePattern(color: Color.orange.opacity(0.12), density: 14)
+            }
+        )
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.orange.opacity(0.4), lineWidth: 1)
+        )
         .shadow(color: .black.opacity(isRevived ? 0.15 : 0.08), radius: isRevived ? 10 : 4, y: isRevived ? 3 : 1)
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
+    }
+
+    // MARK: - Halftone Pattern
+
+    private func halftonePattern(color: Color, density: CGFloat) -> some View {
+        Canvas { context, size in
+            let spacing = density
+            let dotRadius: CGFloat = 1.0
+
+            for x in stride(from: 0, to: size.width, by: spacing) {
+                for y in stride(from: 0, to: size.height, by: spacing) {
+                    let offset = Int((x / spacing + y / spacing).truncatingRemainder(dividingBy: 2)) == 0
+                    if offset {
+                        let rect = CGRect(
+                            x: x - dotRadius,
+                            y: y - dotRadius,
+                            width: dotRadius * 2,
+                            height: dotRadius * 2
+                        )
+                        context.fill(Path(ellipseIn: rect), with: .color(color))
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Toast
@@ -514,11 +580,11 @@ struct EchoBoardView: View {
         case .faint: distanceFactor = 1.0
         }
 
-        let lineWidth: CGFloat
+        let isWeakConnection: Bool
         switch label {
-        case .strong: lineWidth = 2.0
-        case .possible: lineWidth = 1.5
-        case .faint: lineWidth = 1.0
+        case .strong: isWeakConnection = false
+        case .possible: isWeakConnection = false
+        case .faint: isWeakConnection = true
         }
 
         return EchoItem(
@@ -530,7 +596,7 @@ struct EchoBoardView: View {
             confidenceLabel: label,
             confidenceScore: score,
             distanceFactor: distanceFactor,
-            lineWidth: lineWidth,
+            isWeakConnection: isWeakConnection,
             isSessionMemory: isSession,
             sourceText: sourceText,
             sourceTitle: sourceTitle,
@@ -584,7 +650,7 @@ struct EchoItem: Identifiable, Sendable {
     let confidenceLabel: ConfidenceLabel
     let confidenceScore: Double
     let distanceFactor: Double
-    let lineWidth: CGFloat
+    let isWeakConnection: Bool
     let isSessionMemory: Bool
     let sourceText: String?
     let sourceTitle: String?
