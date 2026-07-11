@@ -426,15 +426,9 @@ struct EchoBoardView: View {
 
         candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
 
-        let aboveThreshold = candidateEchoes.filter { $0.confidenceScore >= 0.45 }
-        let belowThreshold = candidateEchoes.filter { $0.confidenceScore < 0.45 }
-
-        if aboveThreshold.count >= 3 {
-            echoes = Array(aboveThreshold.prefix(5))
-        } else if aboveThreshold.count > 0 || !belowThreshold.isEmpty {
-            let needed = 5 - aboveThreshold.count
-            echoes = Array(aboveThreshold + belowThreshold.prefix(needed))
-        }
+        echoes = Array(candidateEchoes
+            .filter { $0.confidenceScore >= 0.45 }
+            .prefix(5))
 
         isLoading = false
     }
