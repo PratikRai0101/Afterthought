@@ -14,7 +14,7 @@ struct SidebarView: View {
     @State private var newProjectDescription = ""
 
     var body: some View {
-        List(selection: $selectedProject) {
+        List {
             Section("Collections") {
                 HStack {
                     Image(systemName: "tray")
@@ -40,7 +40,7 @@ struct SidebarView: View {
                         Text(project.name)
                         Spacer()
                     }
-                    .tag(project as Project?)
+                    .foregroundStyle(selectedProject?.id == project.id ? Color.accentColor : .primary)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         selectedProject = project
@@ -61,33 +61,7 @@ struct SidebarView: View {
             }
 
             Section {
-                Button(action: { showNewProject = true }) {
-                    Label("New Project", systemImage: "plus")
-                }
-                .buttonStyle(.plain)
-                .popover(isPresented: $showNewProject, arrowEdge: .trailing) {
-                    VStack(spacing: 16) {
-                        Text("New Project")
-                            .font(.headline)
-                        TextField("Project Name", text: $newProjectName)
-                            .textFieldStyle(.roundedBorder)
-                        TextField("Description (optional)", text: $newProjectDescription)
-                            .textFieldStyle(.roundedBorder)
-                        HStack {
-                            Button("Cancel") {
-                                showNewProject = false
-                                newProjectName = ""
-                                newProjectDescription = ""
-                            }
-                            Button("Create") {
-                                createProject()
-                            }
-                            .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                    }
-                    .padding()
-                    .frame(width: 320)
-                }
+                newProjectButton
             }
         }
         .listStyle(.sidebar)
@@ -99,6 +73,25 @@ struct SidebarView: View {
                 }
             }
         }
+        .sheet(isPresented: $showNewProject) {
+            NewProjectView(
+                name: $newProjectName,
+                description: $newProjectDescription,
+                onCreate: createProject,
+                onCancel: {
+                    showNewProject = false
+                    newProjectName = ""
+                    newProjectDescription = ""
+                }
+            )
+        }
+    }
+
+    private var newProjectButton: some View {
+        Button(action: { showNewProject = true }) {
+            Label("New Project", systemImage: "plus")
+        }
+        .buttonStyle(.plain)
     }
 
     private func createProject() {
@@ -118,5 +111,38 @@ struct SidebarView: View {
         showNewProject = false
         newProjectName = ""
         newProjectDescription = ""
+    }
+}
+
+// MARK: - Separate sheet view so FocusState works reliably
+
+private struct NewProjectView: View {
+    @Binding var name: String
+    @Binding var description: String
+    let onCreate: () -> Void
+    let onCancel: () -> Void
+
+    @FocusState private var nameFieldFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("New Project")
+                .font(.headline)
+            TextField("Project Name", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .focused($nameFieldFocused)
+            TextField("Description (optional)", text: $description)
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Button("Cancel", action: onCancel)
+                Button("Create", action: onCreate)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding()
+        .frame(width: 320)
+        .onAppear {
+            nameFieldFocused = true
+        }
     }
 }
