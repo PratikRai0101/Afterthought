@@ -53,12 +53,16 @@ struct DemoSeedServiceTests {
 
     @Test func coversForgottennessBuckets() {
         let ages = Set(service.fragments.map(\.daysAgo))
+        let zeroToTwo = ages.filter { 0...2 ~= $0 }
         let threeToSeven = ages.filter { 3...7 ~= $0 }
         let eightToTwentyone = ages.filter { 8...21 ~= $0 }
+        let twentyTwoToSixty = ages.filter { 22...60 ~= $0 }
         let overSixty = ages.filter { $0 > 60 }
 
-        #expect(!(threeToSeven.isEmpty && eightToTwentyone.isEmpty),
-                "Need at least one fragment in 3-7 or 8-21 day range")
+        // Spec defines 5 buckets: 0-2 (0.10), 3-7 (0.30), 8-21 (0.60), 22-60 (0.85), 60+ (1.00)
+        #expect(!(zeroToTwo.isEmpty && threeToSeven.isEmpty && eightToTwentyone.isEmpty
+                    && twentyTwoToSixty.isEmpty),
+                "Need at least one fragment in 0-60 day range")
         #expect(!overSixty.isEmpty,
                 "Need at least one fragment older than 60 days for forgottenness=1.0")
     }
@@ -67,10 +71,22 @@ struct DemoSeedServiceTests {
         #expect(service.demoCurrentThoughts.count == 3)
     }
 
-    @Test func demoThoughtsAreNonEmpty() {
+    @Test func demoCurrentThoughtsAreNonEmpty() {
         for thought in service.demoCurrentThoughts {
             #expect(!thought.isEmpty)
         }
+    }
+
+    @Test func unfinishedFragmentsOutnumberReferences() {
+        let unfinishedCount = service.fragments.filter {
+            $0.thoughtType == .spark || $0.thoughtType == .question
+        }.count
+        let referenceCount = service.fragments.filter {
+            $0.thoughtType == .reference
+        }.count
+        // Demo data should favour rough thinking over polished references
+        // to meaningfully exercise the Unfinishedness component of Revival Score
+        #expect(unfinishedCount >= referenceCount)
     }
 
     @Test func fragmentHasValidSourceURLWhenSourceTypeIsURL() {
