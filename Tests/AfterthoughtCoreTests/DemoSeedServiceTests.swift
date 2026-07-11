@@ -14,9 +14,10 @@ struct DemoSeedServiceTests {
         #expect(types == [.spark, .question, .direction, .lead, .reference])
     }
 
-    @Test func coversMultipleSourceTypes() {
+    @Test func coversAllSourceTypes() {
         let sourceTypes = Set(service.fragments.map(\.sourceType))
-        #expect(sourceTypes.count >= 3)
+        let allTypes = Set(SourceType.allCases)
+        #expect(sourceTypes == allTypes, "Should cover all 7 source types: text, screenshot, url, snippet, article, social, video")
     }
 
     @Test func eachFragmentHasNonEmptyRationale() {
@@ -59,7 +60,6 @@ struct DemoSeedServiceTests {
         let twentyTwoToSixty = ages.filter { 22...60 ~= $0 }
         let overSixty = ages.filter { $0 > 60 }
 
-        // Spec defines 5 buckets: 0-2 (0.10), 3-7 (0.30), 8-21 (0.60), 22-60 (0.85), 60+ (1.00)
         #expect(!(zeroToTwo.isEmpty && threeToSeven.isEmpty && eightToTwentyone.isEmpty
                     && twentyTwoToSixty.isEmpty),
                 "Need at least one fragment in 0-60 day range")
@@ -84,8 +84,6 @@ struct DemoSeedServiceTests {
         let referenceCount = service.fragments.filter {
             $0.thoughtType == .reference
         }.count
-        // Demo data should favour rough thinking over polished references
-        // to meaningfully exercise the Unfinishedness component of Revival Score
         #expect(unfinishedCount >= referenceCount)
     }
 
@@ -95,5 +93,39 @@ struct DemoSeedServiceTests {
             #expect(fragment.sourceURL != nil)
             #expect(fragment.sourceURL?.starts(with: "https://") == true)
         }
+    }
+
+    // MARK: - New structural tests
+
+    @Test func hasMultipleProjects() {
+        #expect(service.projects.count >= 2, "Should have at least 2 demo projects")
+    }
+
+    @Test func hasInboxFragments() {
+        #expect(!service.inboxFragments.isEmpty, "Should have inbox fragments")
+    }
+
+    @Test func hasDemoSessions() {
+        #expect(!service.sessions.isEmpty, "Should have demo sessions")
+    }
+
+    @Test func sessionRevivalsReferenceValidFragmentTitles() {
+        let allTitles = Set(service.fragments.map(\.distilledIdeaFragment))
+        for session in service.sessions {
+            for title in session.revivedFragmentTitles {
+                #expect(allTitles.contains(title), "Session revival '\(title)' must match a fragment title")
+            }
+        }
+    }
+
+    @Test func projectFragmentsPlusInboxEqualsTotal() {
+        let projectCount = service.projects.flatMap(\.fragments).count
+        let inboxCount = service.inboxFragments.count
+        #expect(service.fragments.count == projectCount + inboxCount)
+    }
+
+    @Test func projectsAreDistinct() {
+        let names = service.projects.map(\.name)
+        #expect(Set(names).count == names.count, "Projects must have unique names")
     }
 }
