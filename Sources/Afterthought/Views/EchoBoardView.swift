@@ -147,7 +147,7 @@ struct EchoBoardView: View {
         GeometryReader { geometry in
             let center = CGPoint(
                 x: geometry.size.width / 2 + canvasOffset.width,
-                y: geometry.size.height * 0.34 + canvasOffset.height
+                y: geometry.size.height * 0.28 + canvasOffset.height
             )
 
             ZStack {
@@ -229,19 +229,21 @@ struct EchoBoardView: View {
 
     private func currentThoughtCard(center: CGPoint) -> some View {
         ZStack(alignment: .topLeading) {
-            halftonePattern(color: .black.opacity(0.22), density: 6)
+            Color.white
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Current Thought")
                     .font(.caption)
                     .fontWeight(.medium)
+                    .foregroundColor(.black)
                     .frame(width: 170)
                     .padding(.vertical, 6)
                     .background(Color.white)
                     .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
 
-                Text(session.currentThought)
+                Text(session.currentThought.isEmpty ? "No current thought captured" : session.currentThought)
                     .font(.body)
+                    .foregroundColor(.black)
                     .lineLimit(4)
                     .padding(10)
                     .frame(width: 360, height: 110, alignment: .topLeading)
@@ -363,18 +365,18 @@ struct EchoBoardView: View {
         center: CGPoint,
         canvasSize: CGSize
     ) -> CGPoint {
-        let xSpread = min(max(canvasSize.width * 0.31, 260), 520)
-        let innerSpread = min(max(canvasSize.width * 0.18, 180), 320)
-        let topRow = min(max(canvasSize.height * 0.24, 210), 300)
-        let bottomRow = min(max(canvasSize.height * 0.43, 330), 520)
+        let xSpread = min(max(canvasSize.width * 0.34, 300), 560)
+        let innerSpread = min(max(canvasSize.width * 0.22, 300), 380)
+        let sideRow = min(max(canvasSize.height * 0.16, 120), 180)
+        let bottomRow = min(max(canvasSize.height * 0.48, 380), 520)
 
         let offsetsByCount: [[CGSize]] = [
             [],
-            [CGSize(width: 0, height: bottomRow * 0.72)],
-            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow)],
-            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow), CGSize(width: 0, height: bottomRow)],
-            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow)],
-            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow), CGSize(width: 0, height: bottomRow + 120)]
+            [CGSize(width: 0, height: bottomRow)],
+            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow)],
+            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow), CGSize(width: 0, height: bottomRow)],
+            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow)],
+            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow), CGSize(width: 0, height: bottomRow)]
         ]
 
         let baseOffset = offsetsByCount[min(max(total, 1), 5)][min(index, 4)]
@@ -484,6 +486,8 @@ struct EchoBoardView: View {
                 .sameProject :
                 (projectId.isEmpty ? .inbox : .differentProject)
 
+            guard (result.score ?? 0) >= 0.72 else { continue }
+
             let createdDateString = result.metadata?["created_at"] ?? ""
             let daysSinceCreation: Int = {
                 if let isoDate = ISO8601DateFormatter().date(from: createdDateString) {
@@ -536,6 +540,8 @@ struct EchoBoardView: View {
             guard matchCount > 0 else { continue }
 
             let matchRatio = Double(matchCount) / Double(queryWords.count)
+            guard matchRatio >= 0.5 else { continue }
+
             let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
             let projectId = fragment.project?.id.uuidString ?? ""
 
@@ -747,7 +753,7 @@ private struct EchoCardView: View {
                         .saturation(0.25)
                         .contrast(1.25)
                 } else {
-                    halftonePattern(color: Color.orange.opacity(0.42), density: 7)
+                    Color.white
                         .frame(height: 150)
                 }
 
@@ -773,10 +779,12 @@ private struct EchoCardView: View {
 
             Text(echo.title)
                 .font(.body)
+                .foregroundColor(.black)
                 .lineLimit(2)
 
             Text(echo.sourceText ?? echo.rationale)
                 .font(.body)
+                .foregroundColor(.black)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .frame(maxWidth: .infinity)
