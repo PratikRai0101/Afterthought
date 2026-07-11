@@ -9,6 +9,7 @@ public final class IdeaFragment {
     public var sourceText: String?
     public var sourceTitle: String?
     public var sourceURL: String?
+    public var screenshotPath: String?
     public var platform: String?
     public var thoughtType: String
     public var sourceType: String
@@ -29,6 +30,7 @@ public final class IdeaFragment {
         sourceText: String? = nil,
         sourceTitle: String? = nil,
         sourceURL: String? = nil,
+        screenshotPath: String? = nil,
         platform: String? = nil,
         thoughtType: ThoughtType = .spark,
         sourceType: SourceType = .text,
@@ -41,6 +43,7 @@ public final class IdeaFragment {
         self.sourceText = sourceText
         self.sourceTitle = sourceTitle
         self.sourceURL = sourceURL
+        self.screenshotPath = screenshotPath
         self.platform = platform
         self.thoughtType = thoughtType.rawValue
         self.sourceType = sourceType.rawValue

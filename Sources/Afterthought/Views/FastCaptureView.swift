@@ -13,6 +13,7 @@ struct FastCaptureView: View {
     @State private var captureRationale = ""
     @State private var distilledFragment = ""
     @State private var thoughtType: ThoughtType = .spark
+    @State private var pendingScreenshotData: Data?
     @State private var showValidationError = false
     @State private var validationMessage = ""
 
@@ -79,13 +80,16 @@ struct FastCaptureView: View {
 
     private var materialDropZone: some View {
         VStack(spacing: 8) {
-            if capturedMaterial.isEmpty {
-                Image(systemName: "doc.on.clipboard")
-                    .font(.system(size: 32))
-                    .foregroundStyle(.secondary)
+            if let pendingScreenshotData, let image = NSImage(data: pendingScreenshotData) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 160)
+                    .clipped()
+            } else if capturedMaterial.isEmpty {
                 Text("Drop a screenshot, paste a link or write a thought......")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
+                    .font(.title3)
+                    .foregroundStyle(.primary)
                     .multilineTextAlignment(.center)
             } else {
                 Text(capturedMaterial)
@@ -154,6 +158,7 @@ struct FastCaptureView: View {
             provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) { item, _ in
                 if let text = item as? String {
                     DispatchQueue.main.async {
+                        pendingScreenshotData = nil
                         capturedMaterial = text
                     }
                 }
@@ -165,6 +170,7 @@ struct FastCaptureView: View {
             provider.loadItem(forTypeIdentifier: UTType.url.identifier) { item, _ in
                 if let url = item as? URL {
                     DispatchQueue.main.async {
+                        pendingScreenshotData = nil
                         capturedMaterial = url.absoluteString
                     }
                 }
@@ -176,6 +182,12 @@ struct FastCaptureView: View {
             provider.loadItem(forTypeIdentifier: UTType.image.identifier) { item, _ in
                 if let data = item as? Data, NSImage(data: data) != nil {
                     DispatchQueue.main.async {
+                        pendingScreenshotData = data
+                        capturedMaterial = "[Screenshot captured]"
+                    }
+                } else if let url = item as? URL, let data = try? Data(contentsOf: url), NSImage(data: data) != nil {
+                    DispatchQueue.main.async {
+                        pendingScreenshotData = data
                         capturedMaterial = "[Screenshot captured]"
                     }
                 }
@@ -187,8 +199,34 @@ struct FastCaptureView: View {
     }
 
     private func pasteFromClipboard() {
-        if let string = NSPasteboard.general.string(forType: .string) {
+        if let image = NSPasteboard.general.readObjects(forClasses: [NSImage.self])?.first as? NSImage,
+           let tiff = image.tiffRepresentation,
+           let bitmap = NSBitmapImageRep(data: tiff),
+           let data = bitmap.representation(using: .png, properties: [:]) {
+            pendingScreenshotData = data
+            capturedMaterial = "[Screenshot captured]"
+        } else if let string = NSPasteboard.general.string(forType: .string) {
+            pendingScreenshotData = nil
             capturedMaterial = string
+        }
+    }
+
+    private func saveScreenshotIfNeeded() -> String? {
+        guard let pendingScreenshotData else { return nil }
+        do {
+            let support = try FileManager.default.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let directory = support.appendingPathComponent("Afterthought/Screenshots", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("\(UUID().uuidString).png")
+            try pendingScreenshotData.write(to: url, options: .atomic)
+            return url.path
+        } catch {
+            return nil
         }
     }
 
@@ -220,8 +258,9 @@ struct FastCaptureView: View {
             sourceText: material,
             sourceTitle: nil,
             sourceURL: nil,
+            screenshotPath: saveScreenshotIfNeeded(),
             thoughtType: thoughtType,
-            sourceType: .text,
+            sourceType: pendingScreenshotData == nil ? .text : .screenshot,
             project: project
         )
 
@@ -251,6 +290,7 @@ struct FastCaptureView: View {
                 "project_name": projectName,
                 "thought_type": fragment.thoughtType,
                 "source_type": fragment.sourceType,
+                "screenshot_path": fragment.screenshotPath ?? "",
                 "status": "available",
                 "demo": fragment.isDemo ? "true" : "false",
                 "created_at": ISO8601DateFormatter().string(from: fragment.createdAt),
