@@ -4,6 +4,11 @@ import AfterthoughtCore
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }
@@ -27,9 +32,6 @@ struct AfterthoughtApp: App {
         WindowGroup {
             ContentView()
                 .modelContainer(container)
-                .onAppear {
-                    NSApplication.shared.activate(ignoringOtherApps: true)
-                }
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1200, height: 800)
