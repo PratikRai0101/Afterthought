@@ -109,7 +109,7 @@ struct FastCaptureView: View {
                     style: StrokeStyle(lineWidth: 2, dash: [8, 4])
                 )
         )
-        .onDrop(of: [.text, .url, .image], isTargeted: nil) { providers in
+        .onDrop(of: [.text, .url, .image, .fileURL], isTargeted: nil) { providers in
             handleDrop(providers: providers)
         }
         .onTapGesture {
@@ -154,41 +154,49 @@ struct FastCaptureView: View {
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         guard let provider = providers.first else { return false }
 
-        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) { item, _ in
-                if let text = item as? String {
-                    DispatchQueue.main.async {
-                        pendingScreenshotData = nil
-                        capturedMaterial = text
-                    }
-                }
-            }
-            return true
-        }
-
-        if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-            provider.loadItem(forTypeIdentifier: UTType.url.identifier) { item, _ in
-                if let url = item as? URL {
-                    DispatchQueue.main.async {
-                        pendingScreenshotData = nil
-                        capturedMaterial = url.absoluteString
-                    }
-                }
-            }
-            return true
-        }
-
         if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
             provider.loadItem(forTypeIdentifier: UTType.image.identifier) { item, _ in
                 if let data = item as? Data, NSImage(data: data) != nil {
                     DispatchQueue.main.async {
-                        pendingScreenshotData = data
-                        capturedMaterial = "[Screenshot captured]"
+                        self.pendingScreenshotData = data
+                        self.capturedMaterial = "[Screenshot captured]"
                     }
                 } else if let url = item as? URL, let data = try? Data(contentsOf: url), NSImage(data: data) != nil {
                     DispatchQueue.main.async {
-                        pendingScreenshotData = data
-                        capturedMaterial = "[Screenshot captured]"
+                        self.pendingScreenshotData = data
+                        self.capturedMaterial = "[Screenshot captured]"
+                    }
+                } else if let image = item as? NSImage, let tiff = image.tiffRepresentation,
+                          let bitmap = NSBitmapImageRep(data: tiff),
+                          let data = bitmap.representation(using: .png, properties: [:]) {
+                    DispatchQueue.main.async {
+                        self.pendingScreenshotData = data
+                        self.capturedMaterial = "[Screenshot captured]"
+                    }
+                }
+            }
+            return true
+        }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) ||
+           provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            provider.loadItem(forTypeIdentifier: UTType.url.identifier) { item, _ in
+                if let url = item as? URL {
+                    DispatchQueue.main.async {
+                        self.pendingScreenshotData = nil
+                        self.capturedMaterial = url.absoluteString
+                    }
+                }
+            }
+            return true
+        }
+
+        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) { item, _ in
+                if let text = item as? String {
+                    DispatchQueue.main.async {
+                        self.pendingScreenshotData = nil
+                        self.capturedMaterial = text
                     }
                 }
             }

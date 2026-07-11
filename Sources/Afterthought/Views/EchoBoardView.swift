@@ -633,6 +633,42 @@ struct EchoBoardView: View {
             .filter { $0.confidenceScore >= 0.3 }
             .prefix(5))
 
+        if echoes.isEmpty {
+            let recentFragments = fetchLocalFragments()
+                .prefix(3)
+            for fragment in recentFragments {
+                let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
+                let projectId = fragment.project?.id.uuidString ?? ""
+                let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
+                    .sameProject : (projectId.isEmpty ? .inbox : .differentProject)
+                let daysSince = Calendar.current.dateComponents([.day], from: fragment.createdAt, to: Date()).day ?? 30
+                let score = scoreService.computeScore(from: RevivalScoreInput(
+                    semanticMatch: 0.1,
+                    thoughtType: thoughtType,
+                    projectRelevanceScope: relevanceScope,
+                    daysSinceLastRevivalOrCreation: daysSince,
+                    revivalFeedback: .noFeedback
+                ))
+                let echo = makeEchoItem(
+                    id: fragment.id.uuidString,
+                    fragmentId: fragment.id,
+                    title: fragment.distilledIdeaFragment,
+                    captureRationale: fragment.captureRationale,
+                    thoughtType: thoughtType,
+                    score: score,
+                    relevanceScope: relevanceScope,
+                    isSession: false,
+                    sourceText: fragment.sourceText ?? "",
+                    sourceTitle: fragment.sourceTitle,
+                    sourceURL: fragment.sourceURL,
+                    screenshotPath: fragment.screenshotPath,
+                    supermemoryId: nil,
+                    sourceType: fragment.sourceType
+                )
+                echoes.append(echo)
+            }
+        }
+
         isLoading = false
     }
 
