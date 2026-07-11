@@ -345,6 +345,14 @@ struct SettingsView: View {
         )
         fragment.createdAt = Calendar.current.date(byAdding: .day, value: -seed.daysAgo, to: Date()) ?? Date()
         fragment.syncState = SyncState.pendingSync.rawValue
+
+        if seed.sourceType == .screenshot || seed.sourceType == .video {
+            fragment.screenshotPath = generatePlaceholderImage(
+                title: seed.distilledIdeaFragment,
+                isVideo: seed.sourceType == .video
+            )
+        }
+
         modelContext.insert(fragment)
 
         do {
@@ -355,6 +363,7 @@ struct SettingsView: View {
                 "project_name": project?.name ?? "",
                 "thought_type": seed.thoughtType.rawValue,
                 "source_type": seed.sourceType.rawValue,
+                "screenshot_path": fragment.screenshotPath ?? "",
                 "status": "available",
                 "demo": "true",
                 "created_at": ISO8601DateFormatter().string(from: fragment.createdAt),
@@ -374,6 +383,80 @@ struct SettingsView: View {
         }
 
         return fragment
+    }
+
+    private func generatePlaceholderImage(title: String, isVideo: Bool) -> String? {
+        let imageSize = NSSize(width: 400, height: 200)
+        let backgroundColor: NSColor = isVideo ? NSColor(red: 0.15, green: 0.2, blue: 0.4, alpha: 1.0) : NSColor(red: 0.3, green: 0.15, blue: 0.05, alpha: 1.0)
+        let accentColor: NSColor = isVideo ? NSColor(red: 0.3, green: 0.5, blue: 0.9, alpha: 1.0) : NSColor.orange
+
+        let image = NSImage(size: imageSize)
+        image.lockFocus()
+
+        backgroundColor.setFill()
+        NSRect(origin: .zero, size: imageSize).fill()
+
+        let centerX = imageSize.width / 2
+        let centerY = imageSize.height / 2
+
+        if isVideo {
+            let playPath = NSBezierPath()
+            playPath.move(to: NSPoint(x: centerX - 20, y: centerY - 30))
+            playPath.line(to: NSPoint(x: centerX - 20, y: centerY + 30))
+            playPath.line(to: NSPoint(x: centerX + 25, y: centerY))
+            playPath.close()
+            accentColor.withAlphaComponent(0.6).setFill()
+            playPath.fill()
+        } else {
+            let rect = NSRect(x: centerX - 30, y: centerY - 25, width: 60, height: 50)
+            let cameraPath = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
+            accentColor.withAlphaComponent(0.5).setFill()
+            cameraPath.fill()
+            let lens = NSBezierPath(ovalIn: NSRect(x: centerX - 10, y: centerY - 10, width: 20, height: 20))
+            accentColor.withAlphaComponent(0.7).setFill()
+            lens.fill()
+        }
+
+        let truncatedTitle = title.count > 40 ? String(title.prefix(37)) + "..." : title
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 14, weight: .medium),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.9),
+        ]
+        let titleStr = NSAttributedString(string: truncatedTitle, attributes: attrs)
+        let titleSize = titleStr.size()
+        titleStr.draw(at: NSPoint(x: centerX - titleSize.width / 2, y: 20))
+
+        let badge = isVideo ? "VIDEO" : "SCREENSHOT"
+        let badgeAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .bold),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.4),
+        ]
+        let badgeStr = NSAttributedString(string: badge, attributes: badgeAttrs)
+        badgeStr.draw(at: NSPoint(x: centerX - 30, y: imageSize.height - 22))
+
+        image.unlockFocus()
+
+        guard let tiffData = image.tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiffData),
+              let pngData = bitmap.representation(using: .png, properties: [:]) else {
+            return nil
+        }
+
+        do {
+            let support = try FileManager.default.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let directory = support.appendingPathComponent("Afterthought/Screenshots", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("demo_\(UUID().uuidString).png")
+            try pngData.write(to: url, options: .atomic)
+            return url.path
+        } catch {
+            return nil
+        }
     }
 
     private func clearDemoMemories() async {

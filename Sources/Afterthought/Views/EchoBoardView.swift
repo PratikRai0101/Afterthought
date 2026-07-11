@@ -687,7 +687,8 @@ struct EchoBoardView: View {
                 sourceTitle: result.metadata?["source_title"],
                 sourceURL: result.metadata?["source_url"],
                 screenshotPath: result.metadata?["screenshot_path"].flatMap { $0.isEmpty ? nil : $0 } ?? localScreenshotPath(for: fragmentId),
-                supermemoryId: result.effectiveId
+                supermemoryId: result.effectiveId,
+                sourceType: result.metadata?["source_type"]
             ))
         }
         return echoes
@@ -752,7 +753,8 @@ struct EchoBoardView: View {
                 sourceTitle: fragment.sourceTitle,
                 sourceURL: fragment.sourceURL,
                 screenshotPath: fragment.screenshotPath,
-                supermemoryId: nil
+                supermemoryId: nil,
+                sourceType: fragment.sourceType
             )
         }
     }
@@ -770,7 +772,8 @@ struct EchoBoardView: View {
         sourceTitle: String?,
         sourceURL: String?,
         screenshotPath: String?,
-        supermemoryId: String?
+        supermemoryId: String?,
+        sourceType: String? = nil
     ) -> EchoItem {
         let label = scoreService.confidenceLabel(for: score)
         let explanation = scoreService.generateExplanation(
@@ -810,7 +813,8 @@ struct EchoBoardView: View {
             sourceTitle: sourceTitle,
             sourceURL: sourceURL,
             screenshotPath: screenshotPath,
-            supermemoryId: supermemoryId
+            supermemoryId: supermemoryId,
+            sourceType: sourceType
         )
     }
 
@@ -1007,20 +1011,38 @@ private struct EchoCardView: View {
 
     @ViewBuilder
     private var screenshotArea: some View {
-        if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
-            Image(nsImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(height: 150)
-                .clipped()
-        } else {
-            ZStack {
-                accentColor.opacity(0.12)
-                dotHalftoneCanvas(color: accentColor)
-                    .opacity(0.6)
+        ZStack(alignment: .bottomTrailing) {
+            if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 140)
+                    .clipped()
+            } else {
+                ZStack {
+                    accentColor.opacity(0.12)
+                    dotHalftoneCanvas(color: accentColor)
+                        .opacity(0.6)
+                }
+                .frame(height: 140)
             }
-            .frame(height: 150)
+
+            if let sourceType = echo.sourceType {
+                HStack(spacing: 4) {
+                    Image(systemName: sourceType == "video" ? "play.fill" : "camera.fill")
+                        .font(.system(size: 8, weight: .bold))
+                    Text(sourceType == "video" ? "Video" : "Screenshot")
+                        .font(.system(size: 8, weight: .semibold))
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(.black.opacity(0.55))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .padding(6)
+            }
         }
+        .frame(height: 140)
     }
 
     private func dotHalftoneCanvas(color: Color) -> some View {
@@ -1158,6 +1180,7 @@ struct EchoItem: Identifiable, Sendable {
     let sourceURL: String?
     let screenshotPath: String?
     let supermemoryId: String?
+    let sourceType: String?
 
     var confidenceColor: Color {
         switch confidenceLabel {
