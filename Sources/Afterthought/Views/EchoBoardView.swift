@@ -151,6 +151,10 @@ struct EchoBoardView: View {
             )
 
             ZStack {
+                Color(red: 0.93, green: 0.93, blue: 0.93)
+                canvasHalftoneBackground
+                    .opacity(0.35)
+
                 Color.clear
                     .contentShape(Rectangle())
                     .gesture(panGesture)
@@ -160,6 +164,50 @@ struct EchoBoardView: View {
                 echoCards(center: center, canvasSize: geometry.size)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var canvasHalftoneBackground: some View {
+        Canvas { context, size in
+            let spacing: CGFloat = 6
+            let baseRadius: CGFloat = 1.5
+
+            for x in stride(from: 0, to: size.width, by: spacing) {
+                for y in stride(from: 0, to: size.height, by: spacing) {
+                    let nx = x / size.width
+                    let ny = y / size.height
+
+                    let blob1 = exp(-((nx - 0.7) * (nx - 0.7) + (ny - 0.2) * (ny - 0.2)) * 12)
+                    let blob2 = exp(-((nx - 0.2) * (nx - 0.2) + (ny - 0.7) * (ny - 0.7)) * 10)
+                    let blob3 = exp(-((nx - 0.85) * (nx - 0.85) + (ny - 0.65) * (ny - 0.65)) * 14)
+                    let blob4 = exp(-((nx - 0.1) * (nx - 0.1) + (ny - 0.3) * (ny - 0.3)) * 8)
+                    let blob5 = exp(-((nx - 0.5) * (nx - 0.5) + (ny - 0.9) * (ny - 0.9)) * 11)
+
+                    let density = blob1 + blob2 + blob3 + blob4 + blob5
+
+                    let rowNoise = sin(y * 0.3 + x * 0.1) * 0.15
+                    let colNoise = cos(x * 0.25) * 0.1
+
+                    let totalDensity = density + rowNoise + colNoise
+
+                    guard totalDensity > 0.05 else { continue }
+
+                    let radius = baseRadius * min(totalDensity * 2.5, 2.0)
+
+                    guard radius > 0.2 else { continue }
+
+                    let jitterX = sin(y * 0.4) * 1.5
+                    let jitterY = cos(x * 0.35) * 1.5
+
+                    let rect = CGRect(
+                        x: x + jitterX - radius,
+                        y: y + jitterY - radius,
+                        width: radius * 2,
+                        height: radius * 2
+                    )
+                    context.fill(Path(ellipseIn: rect), with: .color(.black))
+                }
+            }
         }
     }
 
@@ -814,22 +862,45 @@ private struct EchoCardView: View {
                 .scaledToFill()
                 .frame(height: 150)
                 .clipped()
-                .opacity(0.72)
-                .saturation(0.25)
-                .contrast(1.25)
         } else {
             ZStack {
-                Color.white
-                VStack(spacing: 6) {
-                    Image(systemName: "photo")
-                        .font(.system(size: 22))
-                        .foregroundColor(.orange.opacity(0.4))
-                    Text("No media")
-                        .font(.caption2)
-                        .foregroundColor(.orange.opacity(0.35))
-                }
+                Color.orange.opacity(0.12)
+                orangeHalftoneCanvas
+                    .opacity(0.6)
             }
             .frame(height: 150)
+        }
+    }
+
+    private var orangeHalftoneCanvas: some View {
+        Canvas { context, size in
+            let baseSpacing: CGFloat = 8
+            let baseDotRadius: CGFloat = 2.0
+
+            for x in stride(from: 0, to: size.width, by: baseSpacing) {
+                for y in stride(from: 0, to: size.height, by: baseSpacing) {
+                    let noise = sin(x * 0.05) * cos(y * 0.07) + sin(x * 0.03 + y * 0.04)
+                    let rowJitter = sin(y * 0.15) * 0.5
+
+                    guard noise + rowJitter > -0.3 else { continue }
+
+                    let radiusVariation = (noise + 1.0) * 0.5
+                    let radius = baseDotRadius * radiusVariation
+
+                    guard radius > 0.3 else { continue }
+
+                    let xOffset = cos(y * 0.2) * 2
+                    let yOffset = sin(x * 0.18) * 2
+
+                    let rect = CGRect(
+                        x: x + xOffset - radius,
+                        y: y + yOffset - radius,
+                        width: radius * 2,
+                        height: radius * 2
+                    )
+                    context.fill(Path(ellipseIn: rect), with: .color(.orange))
+                }
+            }
         }
     }
 
