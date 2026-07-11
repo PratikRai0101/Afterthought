@@ -14,6 +14,7 @@ struct SidebarView: View {
     @State private var newProjectDescription = ""
     @State private var isSupermemoryConnected = false
     @State private var hoveredItem: String?
+    @State private var isPulsing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -205,16 +206,32 @@ struct SidebarView: View {
     // MARK: - Connection Status
 
     private var connectionStatus: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(isSupermemoryConnected ? Color.green : Color.red)
-                .frame(width: 8, height: 8)
-                .frame(width: 20)
+        HStack(spacing: 8) {
+            ZStack {
+                if isSupermemoryConnected {
+                    Circle()
+                        .fill(.green.opacity(0.35))
+                        .frame(width: 16, height: 16)
+                        .blur(radius: 4)
+                        .scaleEffect(isPulsing ? 1.3 : 0.8)
+                        .opacity(isPulsing ? 0.6 : 0.2)
+                }
+                Circle()
+                    .fill(isSupermemoryConnected ? Color.green : Color.red)
+                    .frame(width: 8, height: 8)
+            }
+            .frame(width: 20, alignment: .leading)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                    isPulsing = true
+                }
+            }
+
             Text(isSupermemoryConnected ? "Supermemory Connected" : "Supermemory Offline")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
-        .padding(.horizontal, 12)
     }
 
     // MARK: - Helpers
