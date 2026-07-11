@@ -41,7 +41,7 @@ struct EchoBoardView: View {
                 canvasView
             }
         }
-        .frame(minWidth: 800, minHeight: 600)
+        .frame(minWidth: 1100, minHeight: 750)
         .sheet(isPresented: $showDetail) {
             if let echo = selectedEcho {
                 FragmentDetailSheet(echo: echo)
@@ -147,13 +147,11 @@ struct EchoBoardView: View {
         GeometryReader { geometry in
             let center = CGPoint(
                 x: geometry.size.width / 2 + canvasOffset.width,
-                y: geometry.size.height * 0.28 + canvasOffset.height
+                y: geometry.size.height * 0.3 + canvasOffset.height
             )
 
             ZStack {
-                Color(red: 0.93, green: 0.93, blue: 0.93)
-                canvasHalftoneBackground
-                    .opacity(0.35)
+                Color(nsColor: .windowBackgroundColor)
 
                 Color.clear
                     .contentShape(Rectangle())
@@ -164,50 +162,6 @@ struct EchoBoardView: View {
                 echoCards(center: center, canvasSize: geometry.size)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private var canvasHalftoneBackground: some View {
-        Canvas { context, size in
-            let spacing: CGFloat = 6
-            let baseRadius: CGFloat = 1.5
-
-            for x in stride(from: 0, to: size.width, by: spacing) {
-                for y in stride(from: 0, to: size.height, by: spacing) {
-                    let nx = x / size.width
-                    let ny = y / size.height
-
-                    let blob1 = exp(-((nx - 0.7) * (nx - 0.7) + (ny - 0.2) * (ny - 0.2)) * 12)
-                    let blob2 = exp(-((nx - 0.2) * (nx - 0.2) + (ny - 0.7) * (ny - 0.7)) * 10)
-                    let blob3 = exp(-((nx - 0.85) * (nx - 0.85) + (ny - 0.65) * (ny - 0.65)) * 14)
-                    let blob4 = exp(-((nx - 0.1) * (nx - 0.1) + (ny - 0.3) * (ny - 0.3)) * 8)
-                    let blob5 = exp(-((nx - 0.5) * (nx - 0.5) + (ny - 0.9) * (ny - 0.9)) * 11)
-
-                    let density = blob1 + blob2 + blob3 + blob4 + blob5
-
-                    let rowNoise = sin(y * 0.3 + x * 0.1) * 0.15
-                    let colNoise = cos(x * 0.25) * 0.1
-
-                    let totalDensity = density + rowNoise + colNoise
-
-                    guard totalDensity > 0.05 else { continue }
-
-                    let radius = baseRadius * min(totalDensity * 2.5, 2.0)
-
-                    guard radius > 0.2 else { continue }
-
-                    let jitterX = sin(y * 0.4) * 1.5
-                    let jitterY = cos(x * 0.35) * 1.5
-
-                    let rect = CGRect(
-                        x: x + jitterX - radius,
-                        y: y + jitterY - radius,
-                        width: radius * 2,
-                        height: radius * 2
-                    )
-                    context.fill(Path(ellipseIn: rect), with: .color(.black))
-                }
-            }
         }
     }
 
@@ -277,7 +231,8 @@ struct EchoBoardView: View {
 
     private func currentThoughtCard(center: CGPoint) -> some View {
         ZStack(alignment: .topLeading) {
-            Color.white
+            currentThoughtHalftoneBackground
+                .opacity(0.3)
 
             VStack(alignment: .leading, spacing: 12) {
                 Text("Current Thought")
@@ -305,6 +260,50 @@ struct EchoBoardView: View {
         .background(Color.white)
         .overlay(Rectangle().stroke(Color.black.opacity(0.65), lineWidth: 1))
         .position(center)
+    }
+
+    private var currentThoughtHalftoneBackground: some View {
+        Canvas { context, size in
+            let spacing: CGFloat = 6
+            let baseRadius: CGFloat = 1.5
+
+            for x in stride(from: 0, to: size.width, by: spacing) {
+                for y in stride(from: 0, to: size.height, by: spacing) {
+                    let nx = x / size.width
+                    let ny = y / size.height
+
+                    let blob1 = exp(-((nx - 0.7) * (nx - 0.7) + (ny - 0.2) * (ny - 0.2)) * 12)
+                    let blob2 = exp(-((nx - 0.2) * (nx - 0.2) + (ny - 0.7) * (ny - 0.7)) * 10)
+                    let blob3 = exp(-((nx - 0.85) * (nx - 0.85) + (ny - 0.65) * (ny - 0.65)) * 14)
+                    let blob4 = exp(-((nx - 0.1) * (nx - 0.1) + (ny - 0.3) * (ny - 0.3)) * 8)
+                    let blob5 = exp(-((nx - 0.5) * (nx - 0.5) + (ny - 0.9) * (ny - 0.9)) * 11)
+
+                    let density = blob1 + blob2 + blob3 + blob4 + blob5
+
+                    let rowNoise = sin(y * 0.3 + x * 0.1) * 0.15
+                    let colNoise = cos(x * 0.25) * 0.1
+
+                    let totalDensity = density + rowNoise + colNoise
+
+                    guard totalDensity > 0.05 else { continue }
+
+                    let radius = baseRadius * min(totalDensity * 2.5, 2.0)
+
+                    guard radius > 0.2 else { continue }
+
+                    let jitterX = sin(y * 0.4) * 1.5
+                    let jitterY = cos(x * 0.35) * 1.5
+
+                    let rect = CGRect(
+                        x: x + jitterX - radius,
+                        y: y + jitterY - radius,
+                        width: radius * 2,
+                        height: radius * 2
+                    )
+                    context.fill(Path(ellipseIn: rect), with: .color(.black))
+                }
+            }
+        }
     }
 
     // MARK: - Echo Cards
@@ -413,18 +412,27 @@ struct EchoBoardView: View {
         center: CGPoint,
         canvasSize: CGSize
     ) -> CGPoint {
-        let xSpread = min(max(canvasSize.width * 0.34, 300), 560)
-        let innerSpread = min(max(canvasSize.width * 0.22, 300), 380)
-        let sideRow = min(max(canvasSize.height * 0.16, 120), 180)
-        let bottomRow = min(max(canvasSize.height * 0.48, 380), 520)
+        let cardHeight: CGFloat = 350
+        let cardWidth: CGFloat = 250
+        let topGap: CGFloat = 200
+        let sideGap: CGFloat = 60
+        let bottomGap: CGFloat = 80
+
+        let leftX = -(cardWidth + sideGap)
+        let rightX = cardWidth + sideGap
+        let innerLeftX = -(cardWidth * 0.5 + sideGap * 0.5)
+        let innerRightX = cardWidth * 0.5 + sideGap * 0.5
+
+        let sideY = topGap
+        let bottomY = topGap + cardHeight + bottomGap
 
         let offsetsByCount: [[CGSize]] = [
             [],
-            [CGSize(width: 0, height: bottomRow)],
-            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow)],
-            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow), CGSize(width: 0, height: bottomRow)],
-            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow)],
-            [CGSize(width: -xSpread, height: sideRow), CGSize(width: xSpread, height: sideRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow), CGSize(width: 0, height: bottomRow)]
+            [CGSize(width: 0, height: bottomY)],
+            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY)],
+            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY), CGSize(width: 0, height: bottomY)],
+            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY), CGSize(width: innerLeftX, height: bottomY), CGSize(width: innerRightX, height: bottomY)],
+            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY), CGSize(width: innerLeftX, height: bottomY), CGSize(width: innerRightX, height: bottomY), CGSize(width: 0, height: bottomY)]
         ]
 
         let baseOffset = offsetsByCount[min(max(total, 1), 5)][min(index, 4)]
