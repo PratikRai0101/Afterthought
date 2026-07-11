@@ -147,18 +147,17 @@ struct EchoBoardView: View {
         GeometryReader { geometry in
             let center = CGPoint(
                 x: geometry.size.width / 2 + canvasOffset.width,
-                y: geometry.size.height / 2 + canvasOffset.height
+                y: geometry.size.height * 0.34 + canvasOffset.height
             )
-            let radius = min(geometry.size.width, geometry.size.height) * 0.32
 
             ZStack {
                 Color.clear
                     .contentShape(Rectangle())
                     .gesture(panGesture)
 
-                connectionLines(center: center, radius: radius)
+                connectionLines(center: center, canvasSize: geometry.size)
                 currentThoughtCard(center: center)
-                echoCards(center: center, radius: radius)
+                echoCards(center: center, canvasSize: geometry.size)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -187,13 +186,14 @@ struct EchoBoardView: View {
 
     // MARK: - Connection Lines
 
-    private func connectionLines(center: CGPoint, radius: CGFloat) -> some View {
+    private func connectionLines(center: CGPoint, canvasSize: CGSize) -> some View {
         ForEach(Array(visibleEchoes.enumerated()), id: \.element.id) { index, echo in
-            let angle = angleForIndex(index, total: visibleEchoes.count)
-            let echoOffset = echoPositions[echo.id] ?? .zero
-            let echoCenter = CGPoint(
-                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle) + echoOffset.width,
-                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle) + echoOffset.height
+            let echoCenter = positionedEchoCenter(
+                index: index,
+                total: visibleEchoes.count,
+                echo: echo,
+                center: center,
+                canvasSize: canvasSize
             )
 
             ConnectionLine(
@@ -259,23 +259,30 @@ struct EchoBoardView: View {
 
     // MARK: - Echo Cards
 
-    private func echoCards(center: CGPoint, radius: CGFloat) -> some View {
+    private func echoCards(center: CGPoint, canvasSize: CGSize) -> some View {
         ForEach(Array(visibleEchoes.enumerated()), id: \.element.id) { index, echo in
-            let angle = angleForIndex(index, total: visibleEchoes.count)
-            let echoOffset = echoPositions[echo.id] ?? .zero
-            let echoCenter = CGPoint(
-                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle) + echoOffset.width,
-                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle) + echoOffset.height
+            let echoCenter = positionedEchoCenter(
+                index: index,
+                total: visibleEchoes.count,
+                echo: echo,
+                center: center,
+                canvasSize: canvasSize
             )
 
             EchoCardView(
                 echo: echo,
                 isRevived: revivedIds.contains(echo.fragmentId),
-                isDragging: draggingEchoId == echo.id
+                isDragging: draggingEchoId == echo.id,
+                onNotNow: { notNowEcho(echo) },
+                onDetails: {
+                    selectedEcho = echo
+                    showDetail = true
+                },
+                onRevive: { reviveEcho(echo) }
             )
             .position(echoCenter)
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 1)
+            .gesture(
+                DragGesture(minimumDistance: 4)
                     .onChanged { value in
                         isDraggingEcho = true
                         draggingEchoId = echo.id
@@ -349,10 +356,33 @@ struct EchoBoardView: View {
         echoes.filter { !notNowIds.contains($0.fragmentId) }
     }
 
-    private func angleForIndex(_ index: Int, total: Int) -> CGFloat {
-        let startAngle = -CGFloat.pi / 2
-        let segment = 2 * CGFloat.pi / CGFloat(max(total, 1))
-        return startAngle + segment * CGFloat(index)
+    private func positionedEchoCenter(
+        index: Int,
+        total: Int,
+        echo: EchoItem,
+        center: CGPoint,
+        canvasSize: CGSize
+    ) -> CGPoint {
+        let xSpread = min(max(canvasSize.width * 0.31, 260), 520)
+        let innerSpread = min(max(canvasSize.width * 0.18, 180), 320)
+        let topRow = min(max(canvasSize.height * 0.24, 210), 300)
+        let bottomRow = min(max(canvasSize.height * 0.43, 330), 520)
+
+        let offsetsByCount: [[CGSize]] = [
+            [],
+            [CGSize(width: 0, height: bottomRow * 0.72)],
+            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow)],
+            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow), CGSize(width: 0, height: bottomRow)],
+            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow)],
+            [CGSize(width: -xSpread, height: topRow), CGSize(width: xSpread, height: topRow), CGSize(width: -innerSpread, height: bottomRow), CGSize(width: innerSpread, height: bottomRow), CGSize(width: 0, height: bottomRow + 120)]
+        ]
+
+        let baseOffset = offsetsByCount[min(max(total, 1), 5)][min(index, 4)]
+        let userOffset = echoPositions[echo.id] ?? .zero
+        return CGPoint(
+            x: center.x + baseOffset.width + userOffset.width,
+            y: center.y + baseOffset.height + userOffset.height
+        )
     }
 
     private func resetLayout() {
@@ -669,7 +699,8 @@ private struct ConnectionLine: View {
         .stroke(
             style: StrokeStyle(
                 lineWidth: isDragging ? lineWidth + 1 : lineWidth,
-                dash: isDashed ? [8, 4] : []
+                lineCap: isDashed ? .round : .butt,
+                dash: isDashed ? [2, 6] : []
             )
         )
         .foregroundColor(color.opacity(isDragging ? 1.0 : 0.7))
@@ -683,6 +714,9 @@ private struct EchoCardView: View {
     let echo: EchoItem
     let isRevived: Bool
     let isDragging: Bool
+    let onNotNow: () -> Void
+    let onDetails: () -> Void
+    let onRevive: () -> Void
 
     private var scale: CGFloat {
         isDragging ? 1.08 : 1.0
@@ -717,10 +751,10 @@ private struct EchoCardView: View {
                         .frame(height: 150)
                 }
 
-                HStack(spacing: 6) {
-                    Circle().fill(Color.red).frame(width: 13, height: 13)
-                    Circle().fill(Color.yellow).frame(width: 13, height: 13)
-                    Circle().fill(Color.green).frame(width: 13, height: 13)
+                HStack(spacing: 7) {
+                    actionDot(color: .red, help: "Not Now", action: onNotNow)
+                    actionDot(color: .yellow, help: "Details", action: onDetails)
+                    actionDot(color: .green, help: "Revive", action: onRevive)
                 }
                 .padding(.top, 8)
             }
@@ -767,13 +801,25 @@ private struct EchoCardView: View {
             }
         }
         .padding(12)
-        .frame(width: 270, height: 390)
+        .frame(width: 250, height: 350)
         .background(Color.white)
         .overlay(Rectangle().stroke(Color.orange, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [3, 3])))
         .shadow(color: .orange.opacity(0.25), radius: shadowRadius, y: isDragging ? 6 : 2)
         .scaleEffect(scale)
         .offset(y: yOffset)
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.75 : 1.0)
+    }
+
+    private func actionDot(color: Color, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Circle()
+                .fill(color)
+                .frame(width: 14, height: 14)
+                .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .disabled(isRevived && help == "Revive")
     }
 
     private func halftonePattern(color: Color, density: CGFloat) -> some View {
