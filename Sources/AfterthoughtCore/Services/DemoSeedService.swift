@@ -112,6 +112,7 @@ public final class DemoSeedService: Sendable {
             captureRationale: "The particle-trail visual metaphor makes the revival feel like pulling a thread from the past into the present",
             sourceText: "Apple's spatial UI uses particle systems to show connections between objects. A thread-pull animation could make revival visceral.",
             sourceTitle: "Spatial UI Animation Patterns",
+            sourceURL: "https://developer.apple.com/design/human-interface-guidelines/spatial-computing",
             thoughtType: .lead,
             sourceType: .url,
             daysAgo: 60
