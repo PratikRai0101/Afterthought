@@ -895,6 +895,8 @@ private struct EchoCardView: View {
     let onDetails: () -> Void
     let onRevive: () -> Void
 
+    @State private var hoveredButton: Int?
+
     private var accentColor: Color {
         echo.isSessionMemory ? Color(red: 0.3, green: 0.4, blue: 0.9) : .orange
     }
@@ -920,10 +922,10 @@ private struct EchoCardView: View {
             ZStack(alignment: .top) {
                 screenshotArea
 
-                HStack(spacing: 0) {
-                    MorphButton(color: .red, label: "Not Now", isRevived: false, action: onNotNow)
-                    MorphButton(color: .yellow, label: "Details", isRevived: false, action: onDetails)
-                    MorphButton(color: .green, label: "Revive", isRevived: isRevived, action: onRevive)
+                HStack(spacing: 10) {
+                    MorphButton(color: .red, label: "Not Now", isRevived: false, index: 0, hoveredButton: $hoveredButton, action: onNotNow)
+                    MorphButton(color: .yellow, label: "Details", isRevived: false, index: 1, hoveredButton: $hoveredButton, action: onDetails)
+                    MorphButton(color: .green, label: "Revive", isRevived: isRevived, index: 2, hoveredButton: $hoveredButton, action: onRevive)
                 }
                 .padding(.top, 10)
             }
@@ -1086,12 +1088,17 @@ private struct MorphButton: View {
     let color: Color
     let label: String
     let isRevived: Bool
+    let index: Int
+    @Binding var hoveredButton: Int?
     let action: () -> Void
 
     @State private var isHovering = false
 
     private let dotSize: CGFloat = 14
     private let pillHeight: CGFloat = 24
+
+    private var isAnyHovered: Bool { hoveredButton != nil }
+    private var isThisHovered: Bool { hoveredButton == index }
 
     var body: some View {
         Button(action: action) {
@@ -1101,7 +1108,7 @@ private struct MorphButton: View {
                     .frame(width: dotSize, height: dotSize)
                     .overlay(Circle().stroke(Color.black.opacity(0.2), lineWidth: 0.5))
 
-                if isHovering {
+                if isThisHovered {
                     Text(label)
                         .font(.caption2)
                         .fontWeight(.medium)
@@ -1112,24 +1119,26 @@ private struct MorphButton: View {
                 }
             }
             .frame(height: dotSize)
-            .frame(minWidth: dotSize, idealWidth: isHovering ? nil : dotSize, maxWidth: isHovering ? 120 : dotSize)
+            .frame(minWidth: dotSize, idealWidth: isThisHovered ? nil : dotSize, maxWidth: isThisHovered ? 140 : dotSize)
             .background(
                 Capsule()
-                    .fill(isHovering ? color.opacity(0.85) : Color.clear)
+                    .fill(isThisHovered ? color.opacity(0.85) : Color.clear)
                     .overlay(
                         Capsule()
                             .stroke(Color.black.opacity(0.15), lineWidth: 0.5)
                     )
             )
             .clipShape(Capsule())
-            .shadow(color: color.opacity(isHovering ? 0.3 : 0), radius: isHovering ? 4 : 0)
+            .shadow(color: color.opacity(isThisHovered ? 0.3 : 0), radius: isThisHovered ? 4 : 0)
         }
         .buttonStyle(.plain)
         .disabled(isRevived)
-        .opacity(isRevived ? 0.4 : 1.0)
+        .opacity(isRevived ? 0.4 : (isAnyHovered && !isThisHovered ? 0.3 : 1.0))
+        .zIndex(isThisHovered ? 1 : 0)
         .onHover { hovering in
             withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
                 isHovering = hovering
+                hoveredButton = hovering ? index : nil
             }
         }
     }
