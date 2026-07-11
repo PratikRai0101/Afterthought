@@ -61,7 +61,7 @@ struct SupermemoryClientTests {
             let bodyData = request.httpBody ?? Data()
             let body = try JSONSerialization.jsonObject(with: bodyData) as? [String: Any]
             #expect(body?["q"] as? String == "search query")
-            #expect(body?["containerTag"] as? String == "user:local")
+            #expect(body?["containerTags"] as? [String] == ["user:local"])
 
             let responsePayload: [String: Any] = [
                 "results": [

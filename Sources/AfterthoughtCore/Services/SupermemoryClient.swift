@@ -119,7 +119,7 @@ public final class SupermemoryClient: @unchecked Sendable {
         limit: Int = 20
     ) async throws -> SearchResponse {
         var body: [String: Any] = ["q": query, "limit": limit]
-        if let containerTag { body["containerTag"] = containerTag }
+        if let containerTag { body["containerTags"] = [containerTag] }
 
         let data = try JSONSerialization.data(withJSONObject: body)
         let request = makeRequest(path: "/v3/search", method: "POST", body: data)
