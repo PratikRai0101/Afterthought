@@ -27,6 +27,8 @@ struct SidebarView: View {
 
             Spacer()
 
+            settingsButton
+
             connectionStatus
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
@@ -161,6 +163,37 @@ struct SidebarView: View {
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.1)) {
                 hoveredItem = hovering ? "new_project" : nil
+            }
+        }
+    }
+
+    // MARK: - Settings Button
+
+    private var settingsButton: some View {
+        let isHovered = hoveredItem == "settings"
+
+        return Button(action: { showSettings = true }) {
+            HStack(spacing: 10) {
+                Image(systemName: "gear")
+                    .font(.body)
+                    .frame(width: 20)
+                Text("Settings")
+                    .font(.body)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isHovered ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+            )
+            .foregroundColor(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.1)) {
+                hoveredItem = hovering ? "settings" : nil
             }
         }
     }
