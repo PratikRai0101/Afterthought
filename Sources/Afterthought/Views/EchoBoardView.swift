@@ -1,0 +1,541 @@
+import SwiftUI
+import SwiftData
+import AfterthoughtCore
+
+struct EchoBoardView: View {
+    let session: RecoverySession
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var echoes: [EchoItem] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var revivedIds: Set<UUID> = []
+    @State private var notNowIds: Set<UUID> = []
+    @State private var selectedEcho: EchoItem?
+    @State private var showDetail = false
+    @State private var showRevivalToast = false
+    @State private var revivedText = ""
+
+    private let scoreService = RevivalScoreService()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            toolbarView
+
+            if isLoading {
+                loadingView
+            } else if let error = errorMessage {
+                errorView(error)
+            } else if echoes.isEmpty {
+                emptyView
+            } else {
+                canvasView
+            }
+        }
+        .frame(minWidth: 800, minHeight: 600)
+        .sheet(isPresented: $showDetail) {
+            if let echo = selectedEcho {
+                FragmentDetailSheet(echo: echo)
+            }
+        }
+        .overlay(alignment: .top) {
+            if showRevivalToast {
+                revivalToast
+            }
+        }
+        .task {
+            await searchEchoes()
+        }
+    }
+
+    // MARK: - Toolbar
+
+    private var toolbarView: some View {
+        HStack {
+            Button("Close") { dismiss() }
+
+            Text("Echo Board")
+                .font(.headline)
+
+            Spacer()
+
+            if !echoes.isEmpty {
+                Text("\(echoes.count) echoes found")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if !revivedIds.isEmpty {
+                Text("\(revivedIds.count) revived")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    // MARK: - States
+
+    private var loadingView: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .scaleEffect(1.5)
+            Text("Searching for echoes...")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func errorView(_ error: String) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 36))
+                .foregroundStyle(.orange)
+            Text("Could not find echoes")
+                .font(.title3)
+                .fontWeight(.medium)
+            Text(error)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Try Again") {
+                Task { await searchEchoes() }
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyView: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "waveform")
+                .font(.system(size: 36))
+                .foregroundStyle(.secondary)
+            Text("No echoes found")
+                .font(.title3)
+                .fontWeight(.medium)
+            Text("Your current thought has been saved and may surface echoes in the future as you capture more.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Canvas
+
+    private var canvasView: some View {
+        GeometryReader { geometry in
+            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            let radius = min(geometry.size.width, geometry.size.height) * 0.3
+
+            ZStack {
+                connectionLines(center: center, radius: radius)
+                currentThoughtCard(center: center)
+                echoCards(center: center, radius: radius)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func connectionLines(center: CGPoint, radius: CGFloat) -> some View {
+        ForEach(Array(visibleEchoes.enumerated()), id: \.element.id) { index, echo in
+            let angle = angleForIndex(index, total: visibleEchoes.count)
+            let echoCenter = CGPoint(
+                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle),
+                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle)
+            )
+
+            Path { path in
+                path.move(to: center)
+                path.addLine(to: echoCenter)
+            }
+            .stroke(
+                echo.confidenceColor.opacity(revivedIds.contains(echo.fragmentId) ? 0.8 : 0.3),
+                lineWidth: revivedIds.contains(echo.fragmentId) ? 2.5 : echo.lineWidth
+            )
+        }
+    }
+
+    private func currentThoughtCard(center: CGPoint) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "brain.head.profile")
+                .font(.title2)
+            Text("Current Thought")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(session.currentThought)
+                .font(.body)
+                .fontWeight(.medium)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .frame(maxWidth: 240)
+        }
+        .padding(20)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: .black.opacity(0.1), radius: 8, y: 2)
+        .position(center)
+    }
+
+    private func echoCards(center: CGPoint, radius: CGFloat) -> some View {
+        ForEach(Array(visibleEchoes.enumerated()), id: \.element.id) { index, echo in
+            let angle = angleForIndex(index, total: visibleEchoes.count)
+            let echoCenter = CGPoint(
+                x: center.x + radius * CGFloat(echo.distanceFactor) * cos(angle),
+                y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle)
+            )
+
+            echoCardView(echo: echo, isRevived: revivedIds.contains(echo.fragmentId))
+                .position(echoCenter)
+                .onTapGesture {
+                    selectedEcho = echo
+                    showDetail = true
+                }
+        }
+    }
+
+    @ViewBuilder
+    private func echoCardView(echo: EchoItem, isRevived: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(echo.confidenceLabel.rawValue)
+                    .font(.caption2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(echo.confidenceColor.opacity(0.2))
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+
+                Spacer()
+
+                if echo.isSessionMemory {
+                    Text("Session")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(echo.thoughtType)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text(echo.title)
+                .font(.body)
+                .fontWeight(.medium)
+                .lineLimit(2)
+
+            Text(echo.rationale)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+            if isRevived {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.caption)
+                    Text("Revived")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+            }
+
+            if !isRevived {
+                HStack(spacing: 8) {
+                    Button("Revive") {
+                        reviveEcho(echo)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button("Not Now") {
+                        notNowEcho(echo)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 220)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(isRevived ? 0.15 : 0.08), radius: isRevived ? 10 : 4, y: isRevived ? 3 : 1)
+        .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
+    }
+
+    // MARK: - Toast
+
+    private var revivalToast: some View {
+        Text(revivedText)
+            .font(.body)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .shadow(radius: 4)
+            .padding(.top, 20)
+            .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    // MARK: - Helpers
+
+    private var visibleEchoes: [EchoItem] {
+        echoes.filter { !notNowIds.contains($0.fragmentId) }
+    }
+
+    private func angleForIndex(_ index: Int, total: Int) -> CGFloat {
+        let startAngle = -CGFloat.pi / 2
+        let segment = 2 * CGFloat.pi / CGFloat(max(total, 1))
+        return startAngle + segment * CGFloat(index)
+    }
+
+    // MARK: - Actions
+
+    private func reviveEcho(_ echo: EchoItem) {
+        let revival = Revival(
+            fragmentId: echo.fragmentId,
+            recoverySession: session
+        )
+        modelContext.insert(revival)
+        session.revivals.append(revival)
+
+        revivedIds.insert(echo.fragmentId)
+        revivedText = "Thread revived into this project."
+        showRevivalToast = true
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            withAnimation { showRevivalToast = false }
+        }
+
+        try? modelContext.save()
+    }
+
+    private func notNowEcho(_ echo: EchoItem) {
+        notNowIds.insert(echo.fragmentId)
+    }
+
+    // MARK: - Search
+
+    private func searchEchoes() async {
+        isLoading = true
+        errorMessage = nil
+
+        let savedURL = UserDefaults.standard.string(forKey: "supermemory_base_url") ?? "http://localhost:6767"
+        let savedKey = UserDefaults.standard.string(forKey: "supermemory_api_key") ?? ""
+        let client = SupermemoryClient(baseURL: savedURL, apiKey: savedKey)
+
+        do {
+            let searchResult = try await client.search(
+                query: session.currentThought,
+                containerTag: "user:local,afterthought",
+                limit: 20
+            )
+
+            var candidateEchoes: [EchoItem] = []
+
+            for result in searchResult.results {
+                let fragmentId = result.metadata?["fragment_id"].flatMap { UUID(uuidString: $0) } ?? UUID()
+                let thoughtTypeStr = result.metadata?["thought_type"] ?? "Spark"
+                let thoughtType = ThoughtType(rawValue: thoughtTypeStr) ?? .spark
+                let projectId = result.metadata?["project_id"] ?? ""
+                let sessionProjectId = session.project?.id.uuidString ?? ""
+
+                let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
+                    .sameProject :
+                    (projectId.isEmpty ? .inbox : .differentProject)
+
+                let score = scoreService.computeScore(from: RevivalScoreInput(
+                    semanticMatch: result.score ?? 0.5,
+                    thoughtType: thoughtType,
+                    projectRelevanceScope: relevanceScope,
+                    daysSinceLastRevivalOrCreation: 30,
+                    revivalFeedback: .noFeedback
+                ))
+
+                let label = scoreService.confidenceLabel(for: score)
+                let explanation = scoreService.generateExplanation(
+                    score: score,
+                    thoughtType: thoughtType,
+                    captureRationale: result.metadata?["capture_rationale"] ?? result.effectiveContent,
+                    projectRelevanceScope: relevanceScope,
+                    sharedTopics: [session.currentThought]
+                )
+
+                let isSession = result.metadata?["kind"] == "session_memory"
+
+                let distanceFactor: Double
+                switch label {
+                case .strong: distanceFactor = 0.6
+                case .possible: distanceFactor = 0.8
+                case .faint: distanceFactor = 1.0
+                }
+
+                let lineWidth: CGFloat
+                switch label {
+                case .strong: lineWidth = 2.0
+                case .possible: lineWidth = 1.5
+                case .faint: lineWidth = 1.0
+                }
+
+                candidateEchoes.append(EchoItem(
+                    id: result.id,
+                    fragmentId: fragmentId,
+                    title: result.metadata?["distilled_idea_fragment"] ?? result.effectiveContent,
+                    rationale: explanation,
+                    thoughtType: thoughtType.rawValue,
+                    confidenceLabel: label,
+                    confidenceScore: score,
+                    distanceFactor: distanceFactor,
+                    lineWidth: lineWidth,
+                    isSessionMemory: isSession,
+                    sourceText: result.effectiveContent,
+                    sourceTitle: result.metadata?["source_title"],
+                    sourceURL: result.metadata?["source_url"],
+                    supermemoryId: result.id
+                ))
+            }
+
+            candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
+
+            let aboveThreshold = candidateEchoes.filter { $0.confidenceScore >= 0.45 }
+            let belowThreshold = candidateEchoes.filter { $0.confidenceScore < 0.45 }
+
+            if aboveThreshold.count >= 3 {
+                echoes = Array(aboveThreshold.prefix(5))
+            } else {
+                let needed = 5 - aboveThreshold.count
+                echoes = Array(aboveThreshold + belowThreshold.prefix(needed))
+            }
+
+            await syncSessionToSupermemory(client: client)
+        } catch {
+            if error is SupermemoryError {
+                errorMessage = "Could not connect to Supermemory Local. Make sure it's running at \(savedURL)."
+            } else {
+                errorMessage = error.localizedDescription
+            }
+        }
+
+        isLoading = false
+    }
+
+    private func syncSessionToSupermemory(client: SupermemoryClient) async {
+        let projectId = session.project?.id.uuidString ?? ""
+        let projectName = session.project?.name ?? ""
+        let containerTag = ["user:local", "afterthought", "session", projectId.isEmpty ? "" : "project:\(projectId)"]
+            .filter { !$0.isEmpty }
+            .joined(separator: ",")
+
+        let metadata: [String: String] = [
+            "kind": "session_memory",
+            "session_id": session.id.uuidString,
+            "project_id": projectId,
+            "project_name": projectName,
+            "status": "available",
+            "demo": session.project?.isDemo == true ? "true" : "false",
+            "created_at": ISO8601DateFormatter().string(from: session.createdAt),
+        ]
+
+        do {
+            let response = try await client.addDocument(
+                content: session.currentThought,
+                containerTag: containerTag,
+                customId: "session_\(session.id.uuidString)",
+                metadata: metadata
+            )
+            session.supermemoryId = response.id
+            session.syncState = SyncState.synced.rawValue
+        } catch {
+            session.syncState = SyncState.syncFailed.rawValue
+        }
+
+        await MainActor.run {
+            try? modelContext.save()
+        }
+    }
+}
+
+// MARK: - EchoItem
+
+struct EchoItem: Identifiable, Sendable {
+    let id: String
+    let fragmentId: UUID
+    let title: String
+    let rationale: String
+    let thoughtType: String
+    let confidenceLabel: ConfidenceLabel
+    let confidenceScore: Double
+    let distanceFactor: Double
+    let lineWidth: CGFloat
+    let isSessionMemory: Bool
+    let sourceText: String?
+    let sourceTitle: String?
+    let sourceURL: String?
+    let supermemoryId: String?
+
+    var confidenceColor: Color {
+        switch confidenceLabel {
+        case .strong: return .accentColor
+        case .possible: return .orange
+        case .faint: return .secondary
+        }
+    }
+}
+
+// MARK: - Fragment Detail Sheet
+
+struct FragmentDetailSheet: View {
+    let echo: EchoItem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                Text("Fragment Detail")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                Spacer()
+                Button("Close") { dismiss() }
+            }
+
+            detailRow("Distilled Fragment", echo.title)
+            detailRow("Rationale", echo.rationale)
+            detailRow("Confidence", echo.confidenceLabel.rawValue)
+            detailRow("Score", String(format: "%.2f", echo.confidenceScore))
+            detailRow("Thought Type", echo.thoughtType)
+            detailRow("Session Memory", echo.isSessionMemory ? "Yes" : "No")
+
+            if let title = echo.sourceTitle {
+                detailRow("Source Title", title)
+            }
+            if let url = echo.sourceURL {
+                detailRow("Source URL", url)
+            }
+            if let text = echo.sourceText {
+                detailRow("Source Text", text)
+            }
+            if let smId = echo.supermemoryId {
+                detailRow("Supermemory ID", smId)
+            }
+
+            Spacer()
+        }
+        .padding()
+        .frame(width: 420, height: 500)
+    }
+
+    private func detailRow(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.body)
+                .textSelection(.enabled)
+        }
+    }
+}

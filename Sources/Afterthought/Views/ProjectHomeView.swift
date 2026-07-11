@@ -1,0 +1,180 @@
+import SwiftUI
+import SwiftData
+import AfterthoughtCore
+
+struct ProjectHomeView: View {
+    let project: Project
+
+    @Environment(\.modelContext) private var modelContext
+    @State private var currentThought = ""
+    @State private var showFastCapture = false
+    @State private var showEchoBoard = false
+    @State private var recoverySession: RecoverySession?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                headerView
+                findEchoesSection
+                fastCaptureSection
+                recentActivitySection
+            }
+            .padding(32)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showEchoBoard) {
+            if let session = recoverySession {
+                EchoBoardView(session: session)
+            }
+        }
+        .sheet(isPresented: $showFastCapture) {
+            FastCaptureView(project: project)
+        }
+    }
+
+    private var headerView: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(project.name)
+                .font(.largeTitle)
+                .fontWeight(.bold)
+            if let desc = project.projectDescription, !desc.isEmpty {
+                Text(desc)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var findEchoesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Find Echoes", systemImage: "waveform.badge.magnifyingglass")
+                .font(.title3)
+                .fontWeight(.semibold)
+
+            Text("Enter what you're thinking about now to find relevant fragments from your past.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                TextField("What are you thinking about?", text: $currentThought)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.body)
+
+                Button("Find Echoes") {
+                    findEchoes()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(currentThought.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding()
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var fastCaptureSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Fast Capture", systemImage: "plus.circle.dashed")
+                .font(.title3)
+                .fontWeight(.semibold)
+
+            Button(action: { showFastCapture = true }) {
+                Label("Capture a thought, link, or snippet", systemImage: "square.and.pencil")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(Color(nsColor: .controlBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var recentActivitySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Recent Activity", systemImage: "clock.arrow.circlepath")
+                .font(.title3)
+                .fontWeight(.semibold)
+
+            let recentRevivals = project.sessions
+                .flatMap { $0.revivals }
+                .sorted { $0.createdAt > $1.createdAt }
+                .prefix(5)
+
+            if recentRevivals.isEmpty {
+                Text("No recent revivals yet. Start by finding echoes for a current thought.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding()
+            } else {
+                ForEach(Array(recentRevivals), id: \.id) { revival in
+                    HStack {
+                        Image(systemName: "arrow.triangle.branch")
+                            .foregroundStyle(Color.accentColor)
+                        Text(revival.fragmentId?.uuidString ?? "Previous Session")
+                            .font(.callout)
+                        Spacer()
+                        Text(revival.createdAt, style: .relative)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal)
+                }
+            }
+
+            let recentFragments = project.fragments
+                .filter { $0.status == FragmentStatus.available.rawValue }
+                .sorted { $0.createdAt > $1.createdAt }
+                .prefix(5)
+
+            if !recentFragments.isEmpty {
+                Text("Recent Fragments")
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .padding(.top, 8)
+
+                ForEach(Array(recentFragments), id: \.id) { fragment in
+                    HStack {
+                        Image(systemName: iconForSourceType(fragment.sourceType))
+                            .foregroundStyle(.secondary)
+                        Text(fragment.distilledIdeaFragment)
+                            .font(.callout)
+                            .lineLimit(1)
+                        Spacer()
+                        Text(fragment.createdAt, style: .date)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal)
+                }
+            }
+        }
+        .padding()
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func findEchoes() {
+        let thought = currentThought.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !thought.isEmpty else { return }
+
+        let session = RecoverySession(currentThought: thought, project: project)
+        session.syncState = SyncState.pendingSync.rawValue
+        modelContext.insert(session)
+        recoverySession = session
+        showEchoBoard = true
+
+        currentThought = ""
+    }
+
+    private func iconForSourceType(_ type: String) -> String {
+        switch type {
+        case "text": return "text.alignleft"
+        case "screenshot": return "camera"
+        case "url": return "link"
+        case "snippet": return "doc.text"
+        case "article": return "newspaper"
+        case "social": return "bubble.left.and.bubble.right"
+        case "video": return "video"
+        default: return "doc"
+        }
+    }
+}

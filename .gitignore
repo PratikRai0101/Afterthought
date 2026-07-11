@@ -1,0 +1,6 @@
+.supermemory/
+.DS_Store
+*.xcuserdata
+*.xcworkspace/xcuserdata
+.build/
+DerivedData/
