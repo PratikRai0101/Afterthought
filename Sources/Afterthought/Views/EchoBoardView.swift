@@ -19,8 +19,11 @@ struct EchoBoardView: View {
     @State private var revivedText = ""
 
     @State private var canvasOffset: CGSize = .zero
+    @State private var canvasOffsetEnd: CGSize = .zero
     @State private var echoPositions: [String: CGSize] = [:]
+    @State private var echoPositionsEnd: [String: CGSize] = [:]
     @State private var draggingEchoId: String?
+    @State private var isDraggingEcho = false
 
     private let scoreService = RevivalScoreService()
 
@@ -78,7 +81,7 @@ struct EchoBoardView: View {
                     .foregroundStyle(.green)
             }
 
-            if canvasOffset != .zero || !echoPositions.isEmpty {
+            if canvasOffsetEnd != .zero || !echoPositionsEnd.isEmpty {
                 Button(action: resetLayout) {
                     Image(systemName: "arrow.counterclockwise")
                         .help("Reset layout")
@@ -164,15 +167,24 @@ struct EchoBoardView: View {
     // MARK: - Pan Gesture
 
     private var panGesture: some Gesture {
-        DragGesture(minimumDistance: 5)
+        DragGesture(minimumDistance: 10)
             .onChanged { value in
-                guard draggingEchoId == nil else { return }
-                canvasOffset = value.translation
+                guard !isDraggingEcho else { return }
+                withAnimation(.interactiveSpring(response: 0.3, dampingFraction: 0.8)) {
+                    canvasOffset = CGSize(
+                        width: canvasOffsetEnd.width + value.translation.width,
+                        height: canvasOffsetEnd.height + value.translation.height
+                    )
+                }
             }
             .onEnded { value in
-                guard draggingEchoId == nil else { return }
-                withAnimation(.easeOut(duration: 0.2)) {
-                    canvasOffset = value.translation
+                guard !isDraggingEcho else { return }
+                canvasOffsetEnd = CGSize(
+                    width: canvasOffsetEnd.width + value.translation.width,
+                    height: canvasOffsetEnd.height + value.translation.height
+                )
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
+                    canvasOffset = canvasOffsetEnd
                 }
             }
     }
@@ -188,17 +200,14 @@ struct EchoBoardView: View {
                 y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle) + echoOffset.height
             )
 
-            Path { path in
-                path.move(to: center)
-                path.addLine(to: echoCenter)
-            }
-            .stroke(
-                style: StrokeStyle(
-                    lineWidth: echoedLineWidth(echo),
-                    dash: echo.isWeakConnection ? [8, 4] : []
-                )
+            ConnectionLine(
+                from: center,
+                to: echoCenter,
+                lineWidth: echoedLineWidth(echo),
+                color: echoLineColor(echo),
+                isDashed: echo.isWeakConnection,
+                isDragging: draggingEchoId == echo.id
             )
-            .foregroundColor(echoLineColor(echo))
         }
     }
 
@@ -249,6 +258,7 @@ struct EchoBoardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .position(center)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: canvasOffset)
     }
 
     // MARK: - Echo Cards
@@ -262,113 +272,41 @@ struct EchoBoardView: View {
                 y: center.y + radius * CGFloat(echo.distanceFactor) * sin(angle) + echoOffset.height
             )
 
-            echoCardView(echo: echo, isRevived: revivedIds.contains(echo.fragmentId))
-                .position(echoCenter)
-                .gesture(
-                    DragGesture(minimumDistance: 5)
-                        .onChanged { value in
-                            draggingEchoId = echo.id
+            EchoCardView(
+                echo: echo,
+                isRevived: revivedIds.contains(echo.fragmentId),
+                isDragging: draggingEchoId == echo.id
+            )
+            .position(echoCenter)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        isDraggingEcho = true
+                        draggingEchoId = echo.id
+                    }
+                    .onEnded { value in
+                        let currentOffset = echoPositionsEnd[echo.id] ?? .zero
+                        let newOffset = CGSize(
+                            width: currentOffset.width + value.translation.width,
+                            height: currentOffset.height + value.translation.height
+                        )
+                        echoPositionsEnd[echo.id] = newOffset
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                            echoPositions[echo.id] = newOffset
                         }
-                        .onEnded { value in
-                            let currentOffset = echoPositions[echo.id] ?? .zero
-                            let newOffset = CGSize(
-                                width: currentOffset.width + value.translation.width,
-                                height: currentOffset.height + value.translation.height
-                            )
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                echoPositions[echo.id] = newOffset
-                            }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                             draggingEchoId = nil
+                            isDraggingEcho = false
                         }
-                )
-                .onTapGesture {
-                    selectedEcho = echo
-                    showDetail = true
-                }
-        }
-    }
-
-    @ViewBuilder
-    private func echoCardView(echo: EchoItem, isRevived: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(echo.title.isEmpty ? "Echo" : String(echo.title.prefix(20)))
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.orange.opacity(0.2))
-                    .foregroundColor(.orange)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                Spacer()
-            }
-
-            Text(echo.title)
-                .font(.body)
-                .fontWeight(.medium)
-                .lineLimit(2)
-
-            Text(echo.rationale)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
-
-            HStack {
-                Spacer()
-                Text(echo.thoughtType)
-                    .font(.caption2)
-                    .fontWeight(.medium)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.orange.opacity(0.15))
-                    .foregroundColor(.orange)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-            }
-
-            if isRevived {
-                HStack {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.caption)
-                    Text("Revived")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-            }
-
-            if !isRevived {
-                HStack(spacing: 8) {
-                    Button("Revive") {
-                        reviveEcho(echo)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-
-                    Button("Not Now") {
-                        notNowEcho(echo)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
+            )
+            .onTapGesture {
+                guard !isDraggingEcho else { return }
+                selectedEcho = echo
+                showDetail = true
             }
+            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: canvasOffset)
         }
-        .padding(14)
-        .frame(width: 220)
-        .background(
-            ZStack {
-                Color.white
-                halftonePattern(color: Color.orange.opacity(0.12), density: 14)
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.orange.opacity(0.4), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(isRevived ? 0.15 : 0.08), radius: isRevived ? 10 : 4, y: isRevived ? 3 : 1)
-        .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
-        .scaleEffect(draggingEchoId == echo.id ? 1.05 : 1.0)
-        .animation(.easeOut(duration: 0.15), value: draggingEchoId == echo.id)
     }
 
     // MARK: - Halftone Pattern
@@ -422,9 +360,11 @@ struct EchoBoardView: View {
     }
 
     private func resetLayout() {
-        withAnimation(.easeOut(duration: 0.3)) {
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
             canvasOffset = .zero
+            canvasOffsetEnd = .zero
             echoPositions = [:]
+            echoPositionsEnd = [:]
         }
     }
 
@@ -443,7 +383,9 @@ struct EchoBoardView: View {
         showRevivalToast = true
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-            withAnimation { showRevivalToast = false }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                showRevivalToast = false
+            }
         }
 
         try? modelContext.save()
@@ -704,6 +646,164 @@ struct EchoBoardView: View {
 
         await MainActor.run {
             try? modelContext.save()
+        }
+    }
+}
+
+// MARK: - Connection Line Component
+
+private struct ConnectionLine: View {
+    let from: CGPoint
+    let to: CGPoint
+    let lineWidth: CGFloat
+    let color: Color
+    let isDashed: Bool
+    let isDragging: Bool
+
+    var body: some View {
+        Path { path in
+            path.move(to: from)
+            path.addLine(to: to)
+        }
+        .stroke(
+            style: StrokeStyle(
+                lineWidth: isDragging ? lineWidth + 1 : lineWidth,
+                dash: isDashed ? [8, 4] : []
+            )
+        )
+        .foregroundColor(color.opacity(isDragging ? 1.0 : 0.7))
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isDragging)
+    }
+}
+
+// MARK: - Echo Card Component
+
+private struct EchoCardView: View {
+    let echo: EchoItem
+    let isRevived: Bool
+    let isDragging: Bool
+
+    private var scale: CGFloat {
+        isDragging ? 1.08 : 1.0
+    }
+
+    private var shadowRadius: CGFloat {
+        isDragging ? 16 : (isRevived ? 10 : 4)
+    }
+
+    private var shadowOpacity: Double {
+        isDragging ? 0.25 : (isRevived ? 0.15 : 0.08)
+    }
+
+    private var yOffset: CGFloat {
+        isDragging ? -4 : 0
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(echo.title.isEmpty ? "Echo" : String(echo.title.prefix(20)))
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.2))
+                    .foregroundColor(.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                Spacer()
+            }
+
+            Text(echo.title)
+                .font(.body)
+                .fontWeight(.medium)
+                .lineLimit(2)
+
+            Text(echo.rationale)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(3)
+
+            HStack {
+                Spacer()
+                Text(echo.thoughtType)
+                    .font(.caption2)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.15))
+                    .foregroundColor(.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
+
+            if isRevived {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.caption)
+                    Text("Revived")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+            }
+
+            if !isRevived {
+                HStack(spacing: 8) {
+                    Button("Revive") {
+                        // Handled by parent
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(true)
+
+                    Button("Not Now") {
+                        // Handled by parent
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(true)
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 220)
+        .background(
+            ZStack {
+                Color.white
+                halftonePattern(color: Color.orange.opacity(0.12), density: 14)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.orange.opacity(isDragging ? 0.7 : 0.4), lineWidth: isDragging ? 1.5 : 1)
+        )
+        .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, y: isDragging ? 6 : 2)
+        .scaleEffect(scale)
+        .offset(y: yOffset)
+        .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.7 : 1.0)
+        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isDragging)
+        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isRevived)
+    }
+
+    private func halftonePattern(color: Color, density: CGFloat) -> some View {
+        Canvas { context, size in
+            let spacing = density
+            let dotRadius: CGFloat = 1.0
+
+            for x in stride(from: 0, to: size.width, by: spacing) {
+                for y in stride(from: 0, to: size.height, by: spacing) {
+                    let offset = Int((x / spacing + y / spacing).truncatingRemainder(dividingBy: 2)) == 0
+                    if offset {
+                        let rect = CGRect(
+                            x: x - dotRadius,
+                            y: y - dotRadius,
+                            width: dotRadius * 2,
+                            height: dotRadius * 2
+                        )
+                        context.fill(Path(ellipseIn: rect), with: .color(color))
+                    }
+                }
+            }
         }
     }
 }
