@@ -178,9 +178,12 @@ struct SettingsView: View {
 
         for item in pendingItems {
             do {
-                let containerTag = "user:local,afterthought"
+                let containerTag = "user:local"
+                let content = [item.distilledIdeaFragment, item.captureRationale, item.sourceText ?? ""]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: "\n")
                 let response = try await client.addDocument(
-                    content: item.distilledIdeaFragment,
+                    content: content,
                     containerTag: containerTag,
                     customId: item.id.uuidString
                 )
@@ -247,7 +250,7 @@ struct SettingsView: View {
                     "demo": "true",
                     "created_at": ISO8601DateFormatter().string(from: fragment.createdAt),
                 ]
-                let containerTag = "user:local,afterthought,project:\(project.id.uuidString),demo"
+                let containerTag = "afterthought"
                 let content = "\(seed.distilledIdeaFragment)\n\(seed.captureRationale)\n\(seed.sourceText)"
                 let response = try await client.addDocument(
                     content: content,

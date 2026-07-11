@@ -211,8 +211,7 @@ struct FastCaptureView: View {
         do {
             let projectId = fragment.project?.id.uuidString ?? ""
             let projectName = fragment.project?.name ?? ""
-            let containerTags = ["user:local", "afterthought"]
-            let containerTag = (containerTags + (fragment.project != nil ? ["project:\(projectId)"] : ["inbox"])).joined(separator: ",")
+            let containerTag = "afterthought"
 
             let metadata: [String: String] = [
                 "kind": "idea_fragment",

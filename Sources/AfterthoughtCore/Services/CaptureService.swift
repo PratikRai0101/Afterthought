@@ -1,36 +1,5 @@
 import Foundation
 
-public struct CaptureInput: @unchecked Sendable {
-    public let capturedMaterial: String
-    public let captureRationale: String
-    public let sourceType: SourceType
-    public let thoughtType: ThoughtType
-    public let sourceTitle: String?
-    public let sourceURL: String?
-    public let platform: String?
-    public let project: Project?
-
-    public init(
-        capturedMaterial: String,
-        captureRationale: String,
-        sourceType: SourceType = .text,
-        thoughtType: ThoughtType = .spark,
-        sourceTitle: String? = nil,
-        sourceURL: String? = nil,
-        platform: String? = nil,
-        project: Project? = nil
-    ) {
-        self.capturedMaterial = capturedMaterial
-        self.captureRationale = captureRationale
-        self.sourceType = sourceType
-        self.thoughtType = thoughtType
-        self.sourceTitle = sourceTitle
-        self.sourceURL = sourceURL
-        self.platform = platform
-        self.project = project
-    }
-}
-
 public final class CaptureService: Sendable {
     private let genericRationales: Set<String> = [
         "interesting", "cool", "save", "later", "nice", "good", "neat",
@@ -60,20 +29,24 @@ public final class CaptureService: Sendable {
         captureRationale: String,
         sourceTitle: String?
     ) -> String {
-        if let title = sourceTitle, !title.isEmpty {
-            return title
-        }
-
         if !captureRationale.isEmpty {
             return captureRationale
         }
 
-        let material = capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines)
-        let maxLength = 120
-        if material.count > maxLength {
-            return String(material.prefix(maxLength)) + "..."
+        if !capturedMaterial.isEmpty {
+            let material = capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines)
+            let maxLength = 120
+            if material.count > maxLength {
+                return String(material.prefix(maxLength)) + "..."
+            }
+            return material
         }
-        return material
+
+        if let title = sourceTitle, !title.isEmpty {
+            return title
+        }
+
+        return ""
     }
 }
 

@@ -109,7 +109,10 @@ struct ProjectHomeView: View {
                     HStack {
                         Image(systemName: "arrow.triangle.branch")
                             .foregroundStyle(Color.accentColor)
-                        Text(revival.fragmentId?.uuidString ?? "Previous Session")
+                        let fragmentTitle = revival.fragmentId.flatMap { id in
+                            project.fragments.first { $0.id == id }?.distilledIdeaFragment
+                        }
+                        Text(fragmentTitle ?? "Previous Session")
                             .font(.callout)
                         Spacer()
                         Text(revival.createdAt, style: .relative)

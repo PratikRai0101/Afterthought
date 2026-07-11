@@ -331,7 +331,7 @@ struct EchoBoardView: View {
         do {
             let searchResult = try await client.search(
                 query: session.currentThought,
-                containerTag: "user:local,afterthought",
+                containerTag: "afterthought",
                 limit: 20
             )
 
@@ -348,11 +348,19 @@ struct EchoBoardView: View {
                     .sameProject :
                     (projectId.isEmpty ? .inbox : .differentProject)
 
+                let createdDateString = result.metadata?["created_at"] ?? ""
+                let daysSinceCreation: Int = {
+                    if let isoDate = ISO8601DateFormatter().date(from: createdDateString) {
+                        return Calendar.current.dateComponents([.day], from: isoDate, to: Date()).day ?? 30
+                    }
+                    return 30
+                }()
+
                 let score = scoreService.computeScore(from: RevivalScoreInput(
                     semanticMatch: result.score ?? 0.5,
                     thoughtType: thoughtType,
                     projectRelevanceScope: relevanceScope,
-                    daysSinceLastRevivalOrCreation: 30,
+                    daysSinceLastRevivalOrCreation: daysSinceCreation,
                     revivalFeedback: .noFeedback
                 ))
 
@@ -426,9 +434,7 @@ struct EchoBoardView: View {
     private func syncSessionToSupermemory(client: SupermemoryClient) async {
         let projectId = session.project?.id.uuidString ?? ""
         let projectName = session.project?.name ?? ""
-        let containerTag = ["user:local", "afterthought", "session", projectId.isEmpty ? "" : "project:\(projectId)"]
-            .filter { !$0.isEmpty }
-            .joined(separator: ",")
+        let containerTag = "afterthought"
 
         let metadata: [String: String] = [
             "kind": "session_memory",

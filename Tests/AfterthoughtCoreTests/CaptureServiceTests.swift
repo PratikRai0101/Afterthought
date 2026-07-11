@@ -42,13 +42,13 @@ struct CaptureServiceTests {
         #expect(result == .valid)
     }
 
-    @Test func autoFillUsesSourceTitleWhenAvailable() {
+    @Test func autoFillPrefersRationaleOverSourceTitle() {
         let result = service.autoFillDistilledFragment(
             capturedMaterial: "some long text here",
             captureRationale: "my rationale",
             sourceTitle: "My Article Title"
         )
-        #expect(result == "My Article Title")
+        #expect(result == "my rationale")
     }
 
     @Test func autoFillUsesRationaleWhenNoTitle() {
