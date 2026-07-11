@@ -82,6 +82,7 @@ struct SidebarView: View {
                     .font(.headline)
                 TextField("Project Name", text: $newProjectName)
                     .textFieldStyle(.roundedBorder)
+                    .onSubmit { if !newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { createProject() } }
                 TextField("Description (optional)", text: $newProjectDescription)
                     .textFieldStyle(.roundedBorder)
                 HStack {
@@ -93,7 +94,6 @@ struct SidebarView: View {
                     Button("Create") {
                         createProject()
                     }
-                    .keyboardShortcut(.defaultAction)
                     .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

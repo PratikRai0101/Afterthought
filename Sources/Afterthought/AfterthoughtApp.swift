@@ -1,10 +1,19 @@
 import SwiftUI
 import SwiftData
 import AfterthoughtCore
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+}
 
 @main
 struct AfterthoughtApp: App {
     let container: ModelContainer
+
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     init() {
         do {
@@ -15,18 +24,14 @@ struct AfterthoughtApp: App {
     }
 
     var body: some Scene {
-        #if os(macOS)
         WindowGroup {
             ContentView()
                 .modelContainer(container)
+                .onAppear {
+                    NSApplication.shared.activate(ignoringOtherApps: true)
+                }
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1200, height: 800)
-        #else
-        WindowGroup {
-            ContentView()
-                .modelContainer(container)
-        }
-        #endif
     }
 }
