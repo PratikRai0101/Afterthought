@@ -66,43 +66,46 @@ struct EchoBoardView: View {
     // MARK: - Toolbar
 
     private var toolbarView: some View {
-        HStack {
+        HStack(spacing: 16) {
             Button("Close") { dismiss() }
+                .buttonStyle(.plain)
+                .foregroundColor(.secondary)
 
             Text("Echo Board")
-                .font(.title2)
-                .fontWeight(.semibold)
+                .font(.system(size: 16, weight: .semibold))
 
             Spacer()
 
             if !echoes.isEmpty {
                 Text("\(echoes.count) echoes found")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.secondary)
             }
 
             if !revivedIds.isEmpty {
                 Text("\(revivedIds.count) revived")
-                    .font(.caption)
-                    .foregroundStyle(.green)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.green)
             }
 
             if canvasOffsetEnd != .zero || !echoPositionsEnd.isEmpty || canvasScaleEnd != 1.0 {
                 Button(action: resetLayout) {
                     Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 12))
                         .help("Reset layout")
                 }
                 .buttonStyle(.plain)
+                .foregroundColor(.secondary)
             }
 
             if canvasScale != 1.0 {
                 Text("\(Int(canvasScale * 100))%")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.secondary)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(Color(nsColor: .controlBackgroundColor))
     }
 
@@ -267,11 +270,11 @@ struct EchoBoardView: View {
     }
 
     private func echoedLineWidth(_ echo: EchoItem) -> CGFloat {
-        if revivedIds.contains(echo.fragmentId) { return 2.5 }
+        if revivedIds.contains(echo.fragmentId) { return 3.0 }
         switch echo.confidenceLabel {
-        case .strong: return 2.0
-        case .possible: return 1.5
-        case .faint: return 1.0
+        case .strong: return 2.5
+        case .possible: return 2.0
+        case .faint: return 1.5
         }
     }
 
@@ -289,33 +292,32 @@ struct EchoBoardView: View {
     private func currentThoughtCard(center: CGPoint) -> some View {
         ZStack(alignment: .topLeading) {
             currentThoughtHalftoneBackground
-                .opacity(0.3)
+                .opacity(0.25)
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Current Thought")
-                    .font(.caption)
-                    .fontWeight(.medium)
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.black)
-                    .frame(width: 170)
-                    .padding(.vertical, 6)
+                    .frame(width: 140, height: 28)
                     .background(Color.white)
-                    .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
+                    .overlay(Rectangle().stroke(Color.black, lineWidth: 1.5))
 
                 Text(session.currentThought.isEmpty ? "No current thought captured" : session.currentThought)
-                    .font(.body)
+                    .font(.system(size: 15, weight: .regular))
                     .foregroundColor(.black)
                     .lineLimit(4)
-                    .padding(10)
-                    .frame(width: 360, height: 110, alignment: .topLeading)
+                    .padding(12)
+                    .frame(width: 380, height: 120, alignment: .topLeading)
                     .background(Color.white)
-                    .overlay(Rectangle().stroke(Color.black, lineWidth: 2))
+                    .overlay(Rectangle().stroke(Color.black, lineWidth: 1.5))
             }
-            .padding(.leading, 28)
-            .padding(.top, 22)
+            .padding(.leading, 32)
+            .padding(.top, 26)
         }
-        .frame(width: 520, height: 260)
+        .frame(width: 540, height: 280)
         .background(Color.white)
-        .overlay(Rectangle().stroke(Color.black.opacity(0.65), lineWidth: 1))
+        .overlay(Rectangle().stroke(Color.black.opacity(0.7), lineWidth: 1))
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
         .scaleEffect(isCurrentThoughtPulsing ? 1.03 : 1.0)
         .position(center)
         .animation(isCurrentThoughtPulsing ? .easeInOut(duration: 0.6).repeatCount(2, autoreverses: true) : .default, value: isCurrentThoughtPulsing)
@@ -323,35 +325,35 @@ struct EchoBoardView: View {
 
     private var currentThoughtHalftoneBackground: some View {
         Canvas { context, size in
-            let spacing: CGFloat = 6
-            let baseRadius: CGFloat = 1.5
+            let spacing: CGFloat = 4
+            let baseRadius: CGFloat = 1.2
 
             for x in stride(from: 0, to: size.width, by: spacing) {
                 for y in stride(from: 0, to: size.height, by: spacing) {
                     let nx = x / size.width
                     let ny = y / size.height
 
-                    let blob1 = exp(-((nx - 0.7) * (nx - 0.7) + (ny - 0.2) * (ny - 0.2)) * 12)
-                    let blob2 = exp(-((nx - 0.2) * (nx - 0.2) + (ny - 0.7) * (ny - 0.7)) * 10)
-                    let blob3 = exp(-((nx - 0.85) * (nx - 0.85) + (ny - 0.65) * (ny - 0.65)) * 14)
-                    let blob4 = exp(-((nx - 0.1) * (nx - 0.1) + (ny - 0.3) * (ny - 0.3)) * 8)
-                    let blob5 = exp(-((nx - 0.5) * (nx - 0.5) + (ny - 0.9) * (ny - 0.9)) * 11)
+                    let blob1 = exp(-((nx - 0.7) * (nx - 0.7) + (ny - 0.2) * (ny - 0.2)) * 15)
+                    let blob2 = exp(-((nx - 0.2) * (nx - 0.2) + (ny - 0.7) * (ny - 0.7)) * 12)
+                    let blob3 = exp(-((nx - 0.85) * (nx - 0.85) + (ny - 0.65) * (ny - 0.65)) * 18)
+                    let blob4 = exp(-((nx - 0.1) * (nx - 0.1) + (ny - 0.3) * (ny - 0.3)) * 10)
+                    let blob5 = exp(-((nx - 0.5) * (nx - 0.5) + (ny - 0.9) * (ny - 0.9)) * 14)
 
                     let density = blob1 + blob2 + blob3 + blob4 + blob5
 
-                    let rowNoise = sin(y * 0.3 + x * 0.1) * 0.15
-                    let colNoise = cos(x * 0.25) * 0.1
+                    let rowNoise = sin(y * 0.4 + x * 0.15) * 0.12
+                    let colNoise = cos(x * 0.3) * 0.08
 
                     let totalDensity = density + rowNoise + colNoise
 
-                    guard totalDensity > 0.05 else { continue }
+                    guard totalDensity > 0.04 else { continue }
 
-                    let radius = baseRadius * min(totalDensity * 2.5, 2.0)
+                    let radius = baseRadius * min(totalDensity * 2.2, 1.8)
 
-                    guard radius > 0.2 else { continue }
+                    guard radius > 0.15 else { continue }
 
-                    let jitterX = sin(y * 0.4) * 1.5
-                    let jitterY = cos(x * 0.35) * 1.5
+                    let jitterX = sin(y * 0.5) * 1.0
+                    let jitterY = cos(x * 0.45) * 1.0
 
                     let rect = CGRect(
                         x: x + jitterX - radius,
@@ -472,11 +474,11 @@ struct EchoBoardView: View {
         center: CGPoint,
         canvasSize: CGSize
     ) -> CGPoint {
-        let cardHeight: CGFloat = 350
-        let cardWidth: CGFloat = 250
-        let topGap: CGFloat = 200
-        let sideGap: CGFloat = 60
-        let bottomGap: CGFloat = 80
+        let cardHeight: CGFloat = 340
+        let cardWidth: CGFloat = 240
+        let topGap: CGFloat = 180
+        let sideGap: CGFloat = 70
+        let bottomGap: CGFloat = 90
 
         let leftX = -(cardWidth + sideGap)
         let rightX = cardWidth + sideGap
@@ -874,11 +876,11 @@ private struct ConnectionLine: View {
         .stroke(
             style: StrokeStyle(
                 lineWidth: isReviving ? lineWidth + 2 : (isDragging ? lineWidth + 1 : lineWidth),
-                lineCap: isDashed ? .round : .butt,
-                dash: isDashed ? [8, 4] : []
+                lineCap: .round,
+                dash: isDashed ? [10, 6] : []
             )
         )
-        .foregroundColor(isReviving ? Color.accentColor.opacity(0.9) : color.opacity(isDragging ? 1.0 : 0.7))
+        .foregroundColor(isReviving ? Color.accentColor.opacity(0.9) : color.opacity(isDragging ? 1.0 : 0.8))
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isDragging)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isReviving)
     }
@@ -918,7 +920,7 @@ private struct EchoCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
                 screenshotArea
 
@@ -929,63 +931,59 @@ private struct EchoCardView: View {
                 }
                 .padding(.top, 10)
             }
-            .frame(height: 150)
-            .overlay(Rectangle().stroke(accentColor.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            .frame(height: 140)
+            .overlay(Rectangle().stroke(accentColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
 
             if echo.isSessionMemory {
                 HStack(spacing: 4) {
                     Image(systemName: "clock.arrow.circlepath")
-                        .font(.caption2)
+                        .font(.system(size: 9))
                         .foregroundColor(accentColor)
                     Text("Previous Session")
-                        .font(.caption2)
-                        .fontWeight(.medium)
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(accentColor)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 3)
+                .padding(.vertical, 4)
                 .background(accentColor.opacity(0.1))
                 .clipShape(RoundedRectangle(cornerRadius: 4))
             }
 
             Text(echo.rationale)
-                .font(.caption)
-                .fontWeight(.medium)
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(accentColor)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 5)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(accentColor, lineWidth: 1.5))
 
             Text(echo.title)
-                .font(.body)
+                .font(.system(size: 14, weight: .medium))
                 .foregroundColor(.black)
                 .lineLimit(2)
 
             Text(echo.sourceText ?? echo.rationale)
-                .font(.body)
+                .font(.system(size: 12, weight: .regular))
                 .foregroundColor(.black)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
+                .padding(.vertical, 8)
 
             Spacer(minLength: 0)
 
             HStack {
                 if echo.isSessionMemory {
                     Text("Session")
-                        .font(.caption)
-                        .fontWeight(.medium)
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(accentColor)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(accentColor, lineWidth: 1.5))
                 } else {
                     Text(echo.thoughtType)
-                        .font(.caption)
-                        .fontWeight(.medium)
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(accentColor)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -1000,10 +998,10 @@ private struct EchoCardView: View {
             }
         }
         .padding(12)
-        .frame(width: 250, height: 350)
+        .frame(width: 240, height: 340)
         .background(Color.white)
-        .overlay(Rectangle().stroke(accentColor, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [3, 3])))
-        .shadow(color: accentColor.opacity(0.25), radius: shadowRadius, y: isDragging ? 6 : 2)
+        .overlay(Rectangle().stroke(accentColor, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [4, 3])))
+        .shadow(color: accentColor.opacity(0.2), radius: shadowRadius, y: isDragging ? 6 : 2)
         .scaleEffect(scale)
         .offset(y: yOffset)
         .opacity(echo.confidenceLabel == .faint && !isRevived ? 0.75 : 1.0)
@@ -1029,23 +1027,23 @@ private struct EchoCardView: View {
 
     private func dotHalftoneCanvas(color: Color) -> some View {
         Canvas { context, size in
-            let baseSpacing: CGFloat = 8
-            let baseDotRadius: CGFloat = 2.0
+            let baseSpacing: CGFloat = 6
+            let baseDotRadius: CGFloat = 1.8
 
             for x in stride(from: 0, to: size.width, by: baseSpacing) {
                 for y in stride(from: 0, to: size.height, by: baseSpacing) {
-                    let noise = sin(x * 0.05) * cos(y * 0.07) + sin(x * 0.03 + y * 0.04)
-                    let rowJitter = sin(y * 0.15) * 0.5
+                    let noise = sin(x * 0.06) * cos(y * 0.08) + sin(x * 0.04 + y * 0.05)
+                    let rowJitter = sin(y * 0.18) * 0.4
 
-                    guard noise + rowJitter > -0.3 else { continue }
+                    guard noise + rowJitter > -0.2 else { continue }
 
                     let radiusVariation = (noise + 1.0) * 0.5
                     let radius = baseDotRadius * radiusVariation
 
-                    guard radius > 0.3 else { continue }
+                    guard radius > 0.25 else { continue }
 
-                    let xOffset = cos(y * 0.2) * 2
-                    let yOffset = sin(x * 0.18) * 2
+                    let xOffset = cos(y * 0.25) * 1.5
+                    let yOffset = sin(x * 0.22) * 1.5
 
                     let rect = CGRect(
                         x: x + xOffset - radius,
