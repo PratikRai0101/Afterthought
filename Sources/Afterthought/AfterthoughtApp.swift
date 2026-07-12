@@ -35,5 +35,18 @@ struct AfterthoughtApp: App {
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1200, height: 800)
+        .commands {
+            CommandMenu("Afterthought") {
+                Button("Fast Capture") {
+                    NotificationCenter.default.post(name: .afterthoughtShowFastCapture, object: nil)
+                }
+                .keyboardShortcut("n", modifiers: [.command])
+
+                Button("Settings") {
+                    NotificationCenter.default.post(name: .afterthoughtShowSettings, object: nil)
+                }
+                .keyboardShortcut(",", modifiers: [.command])
+            }
+        }
     }
 }

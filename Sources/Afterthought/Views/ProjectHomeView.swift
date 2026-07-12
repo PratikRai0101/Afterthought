@@ -9,6 +9,7 @@ struct ProjectHomeView: View {
     @State private var currentThought = ""
     @State private var showFastCapture = false
     @State private var recoverySession: RecoverySession?
+    @FocusState private var isCurrentThoughtFocused: Bool
 
     var body: some View {
         ScrollView {
@@ -27,6 +28,9 @@ struct ProjectHomeView: View {
         }
         .sheet(isPresented: $showFastCapture) {
             FastCaptureView(project: project)
+        }
+        .onAppear {
+            isCurrentThoughtFocused = true
         }
     }
 
@@ -56,11 +60,14 @@ struct ProjectHomeView: View {
                 TextField("What are you thinking about?", text: $currentThought)
                     .textFieldStyle(.roundedBorder)
                     .font(.body)
+                    .focused($isCurrentThoughtFocused)
+                    .onSubmit(findEchoes)
 
                 Button("Find Echoes") {
                     findEchoes()
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: [])
                 .disabled(currentThought.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
@@ -88,6 +95,7 @@ struct ProjectHomeView: View {
                 .padding(.vertical, 4)
             }
             .buttonStyle(.plain)
+            .keyboardShortcut("n", modifiers: [.command])
         }
         .padding()
         .cardStyle()

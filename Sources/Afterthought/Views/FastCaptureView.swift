@@ -64,6 +64,7 @@ struct FastCaptureView: View {
                     .padding(.vertical, 12)
             }
             .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.return, modifiers: [.command])
             .tint(.accentColor)
             .disabled(capturedMaterial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -74,6 +75,9 @@ struct FastCaptureView: View {
         }
         .onChange(of: captureRationale) { _, newValue in
             autoFillDistilled()
+        }
+        .onExitCommand {
+            dismiss()
         }
     }
 

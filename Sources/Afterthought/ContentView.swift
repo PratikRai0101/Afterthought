@@ -2,6 +2,11 @@ import SwiftUI
 import SwiftData
 import AfterthoughtCore
 
+extension Notification.Name {
+    static let afterthoughtShowFastCapture = Notification.Name("afterthoughtShowFastCapture")
+    static let afterthoughtShowSettings = Notification.Name("afterthoughtShowSettings")
+}
+
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var selectedProject: Project?
@@ -30,6 +35,12 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showFastCapture) {
             FastCaptureView(project: selectedProject)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .afterthoughtShowFastCapture)) { _ in
+            showFastCapture = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .afterthoughtShowSettings)) { _ in
+            showSettings = true
         }
     }
 
