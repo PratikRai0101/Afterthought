@@ -1072,6 +1072,9 @@ private struct EchoCardView: View {
                 }
                 .frame(height: 115)
                 .clipped()
+            } else if let sourceURL = echo.sourceURL {
+                urlPreviewArtwork(for: sourceURL)
+                    .frame(height: 115)
             } else {
                 ZStack {
                     accentColor.opacity(0.12)
@@ -1083,9 +1086,9 @@ private struct EchoCardView: View {
 
             if let sourceType = echo.sourceType {
                 HStack(spacing: 4) {
-                    Image(systemName: sourceType == "video" ? "play.fill" : "camera.fill")
+                    Image(systemName: badgeIcon(for: sourceType))
                         .font(.system(size: 8, weight: .bold))
-                    Text(sourceType == "video" ? "Video" : "Screenshot")
+                    Text(badgeText(for: sourceType))
                         .font(.system(size: 8, weight: .semibold))
                 }
                 .foregroundColor(.white)
@@ -1099,6 +1102,57 @@ private struct EchoCardView: View {
         .frame(height: 115)
     }
 
+    private func urlPreviewArtwork(for sourceURL: String) -> some View {
+        ZStack(alignment: .leading) {
+            LinearGradient(
+                colors: [accentColor.opacity(0.22), Color.white],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            dotHalftoneCanvas(color: accentColor)
+                .opacity(0.35)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    if let faviconURL = faviconURL(from: sourceURL) {
+                        AsyncImage(url: faviconURL) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image.resizable().scaledToFit()
+                            default:
+                                Image(systemName: "link")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundColor(accentColor)
+                            }
+                        }
+                        .frame(width: 26, height: 26)
+                        .padding(5)
+                        .background(Color.white.opacity(0.82))
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(displayHost(for: sourceURL))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.black)
+                            .lineLimit(1)
+                        Text("Web reference")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundColor(.black.opacity(0.58))
+                            .lineLimit(1)
+                    }
+                }
+
+                Text(displayPath(for: sourceURL))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.black.opacity(0.72))
+                    .lineLimit(2)
+            }
+            .padding(12)
+        }
+        .clipped()
+    }
+
     private var youtubeFallback: some View {
         ZStack {
             Color.black.opacity(0.86)
@@ -1106,6 +1160,46 @@ private struct EchoCardView: View {
                 .font(.system(size: 34))
                 .foregroundStyle(.red)
         }
+    }
+
+    private func badgeIcon(for sourceType: String) -> String {
+        switch sourceType {
+        case "video": return "play.fill"
+        case "screenshot": return "camera.fill"
+        case "url", "article", "social": return "link"
+        default: return "doc.text"
+        }
+    }
+
+    private func badgeText(for sourceType: String) -> String {
+        switch sourceType {
+        case "video": return "Video"
+        case "screenshot": return "Screenshot"
+        case "article": return "Article"
+        case "social": return "Social"
+        case "url": return "URL"
+        default: return sourceType.capitalized
+        }
+    }
+
+    private func faviconURL(from value: String) -> URL? {
+        guard let encoded = value.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
+        return URL(string: "https://www.google.com/s2/favicons?sz=128&domain_url=\(encoded)")
+    }
+
+    private func displayHost(for value: String) -> String {
+        guard let host = URL(string: value)?.host else { return "Saved link" }
+        return host.replacingOccurrences(of: "www.", with: "")
+    }
+
+    private func displayPath(for value: String) -> String {
+        guard let url = URL(string: value) else { return value }
+        let decodedPath = url.path.removingPercentEncoding ?? url.path
+        let cleaned = decodedPath
+            .split(separator: "/")
+            .last?
+            .replacingOccurrences(of: "_", with: " ")
+        return cleaned?.isEmpty == false ? cleaned! : url.absoluteString
     }
 
     private func youtubeThumbnailURL(from value: String?) -> URL? {
