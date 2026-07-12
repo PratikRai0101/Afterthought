@@ -184,7 +184,7 @@ struct EchoBoardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(panGesture)
-            .gesture(magnifyGesture)
+            .simultaneousGesture(magnifyGesture)
         }
     }
 
