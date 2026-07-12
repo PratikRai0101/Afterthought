@@ -173,11 +173,6 @@ struct EchoBoardView: View {
             ZStack {
                 Color(nsColor: .windowBackgroundColor)
 
-                Color.clear
-                    .contentShape(Rectangle())
-                    .gesture(panGesture)
-                    .gesture(magnifyGesture)
-
                 ZStack {
                     connectionLines(center: center, canvasSize: geometry.size)
                     revivalParticle(center: center, canvasSize: geometry.size)
@@ -187,6 +182,9 @@ struct EchoBoardView: View {
                 .scaleEffect(canvasScale, anchor: .center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(panGesture)
+            .gesture(magnifyGesture)
         }
     }
 
