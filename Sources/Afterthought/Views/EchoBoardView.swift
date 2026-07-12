@@ -618,9 +618,11 @@ struct EchoBoardView: View {
         if !remoteResults.isEmpty {
             candidateEchoes = buildEchoes(from: remoteResults, sessionProjectId: sessionProjectId)
             await syncSessionToSupermemory(client: client)
-        } else {
-            let localFragments = fetchLocalFragments()
-            candidateEchoes = buildLocalEchoes(from: localFragments, sessionProjectId: sessionProjectId)
+        }
+
+        let localEchoes = buildLocalEchoes(from: fetchLocalFragments(), sessionProjectId: sessionProjectId)
+        for localEcho in localEchoes where !candidateEchoes.contains(where: { $0.fragmentId == localEcho.fragmentId }) {
+            candidateEchoes.append(localEcho)
         }
 
         candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
@@ -653,7 +655,7 @@ struct EchoBoardView: View {
                 .sameProject :
                 (projectId.isEmpty ? .inbox : .differentProject)
 
-            guard (result.score ?? 0) >= 0.72 else { continue }
+            guard (result.score ?? 0) >= 0.35 else { continue }
 
             let createdDateString = result.metadata?["created_at"] ?? ""
             let daysSinceCreation: Int = {
@@ -704,10 +706,9 @@ struct EchoBoardView: View {
             let searchable = "\(fragment.distilledIdeaFragment) \(fragment.captureRationale) \(fragment.sourceText ?? "")"
                 .lowercased()
             let matchCount = queryWords.filter { searchable.contains($0) }.count
+            let semanticMatch = Double(matchCount) / Double(queryWords.count)
 
-            guard matchCount >= 2 else { continue }
-
-            let semanticMatch = min(Double(matchCount) / 5.0, 1.0)
+            guard semanticMatch >= 0.5 else { continue }
             let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
             let projectId = fragment.project?.id.uuidString ?? ""
 
