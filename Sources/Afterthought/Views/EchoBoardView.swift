@@ -647,6 +647,7 @@ struct EchoBoardView: View {
     private func buildEchoes(from results: [SearchResult], sessionProjectId: String) -> [EchoItem] {
         var echoes: [EchoItem] = []
         for result in results {
+            guard result.metadata?["kind"] == "idea_fragment" else { continue }
             let fragmentId = result.metadata?["fragment_id"].flatMap { UUID(uuidString: $0) } ?? UUID()
             let thoughtTypeStr = result.metadata?["thought_type"] ?? "Spark"
             let thoughtType = ThoughtType(rawValue: thoughtTypeStr) ?? .spark
@@ -1012,7 +1013,25 @@ private struct EchoCardView: View {
     @ViewBuilder
     private var screenshotArea: some View {
         ZStack(alignment: .bottomTrailing) {
-            if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
+            if echo.sourceType == "video", let thumbnailURL = youtubeThumbnailURL(from: echo.sourceURL) {
+                AsyncImage(url: thumbnailURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    case .failure:
+                        youtubeFallback
+                    case .empty:
+                        ProgressView()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    @unknown default:
+                        youtubeFallback
+                    }
+                }
+                .frame(height: 140)
+                .clipped()
+            } else if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
