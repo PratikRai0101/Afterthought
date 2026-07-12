@@ -166,8 +166,8 @@ struct EchoBoardView: View {
     private var canvasView: some View {
         GeometryReader { geometry in
             let center = CGPoint(
-                x: geometry.size.width / 2 + canvasOffset.width,
-                y: min(max(geometry.size.height * 0.2, 150), 220) + canvasOffset.height
+                x: geometry.size.width / 2,
+                y: min(max(geometry.size.height * 0.2, 150), 220)
             )
 
             ZStack {
@@ -180,10 +180,11 @@ struct EchoBoardView: View {
                     echoCards(center: center, canvasSize: geometry.size)
                 }
                 .scaleEffect(canvasScale, anchor: .center)
+                .offset(canvasOffset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(panGesture)
+            .simultaneousGesture(panGesture)
             .simultaneousGesture(magnifyGesture)
         }
     }
@@ -395,7 +396,7 @@ struct EchoBoardView: View {
                 onRevive: { reviveEcho(echo) }
             )
             .position(echoCenter)
-            .gesture(
+            .highPriorityGesture(
                 DragGesture(minimumDistance: 4)
                     .onChanged { value in
                         isDraggingEcho = true
