@@ -14,6 +14,7 @@ struct FastCaptureView: View {
     @State private var distilledFragment = ""
     @State private var thoughtType: ThoughtType = .spark
     @State private var pendingScreenshotData: Data?
+    @State private var capturedURL: String?
     @State private var showValidationError = false
     @State private var validationMessage = ""
 
@@ -159,11 +160,13 @@ struct FastCaptureView: View {
                 if let data = item as? Data, NSImage(data: data) != nil {
                     DispatchQueue.main.async {
                         self.pendingScreenshotData = data
+                        self.capturedURL = nil
                         self.capturedMaterial = "[Screenshot captured]"
                     }
                 } else if let url = item as? URL, let data = try? Data(contentsOf: url), NSImage(data: data) != nil {
                     DispatchQueue.main.async {
                         self.pendingScreenshotData = data
+                        self.capturedURL = nil
                         self.capturedMaterial = "[Screenshot captured]"
                     }
                 } else if let image = item as? NSImage, let tiff = image.tiffRepresentation,
@@ -171,6 +174,7 @@ struct FastCaptureView: View {
                           let data = bitmap.representation(using: .png, properties: [:]) {
                     DispatchQueue.main.async {
                         self.pendingScreenshotData = data
+                        self.capturedURL = nil
                         self.capturedMaterial = "[Screenshot captured]"
                     }
                 }
@@ -184,6 +188,7 @@ struct FastCaptureView: View {
                 if let url = item as? URL {
                     DispatchQueue.main.async {
                         self.pendingScreenshotData = nil
+                        self.capturedURL = url.absoluteString
                         self.capturedMaterial = url.absoluteString
                     }
                 }
@@ -196,6 +201,7 @@ struct FastCaptureView: View {
                 if let text = item as? String {
                     DispatchQueue.main.async {
                         self.pendingScreenshotData = nil
+                        self.capturedURL = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))?.absoluteString
                         self.capturedMaterial = text
                     }
                 }
@@ -212,11 +218,24 @@ struct FastCaptureView: View {
            let bitmap = NSBitmapImageRep(data: tiff),
            let data = bitmap.representation(using: .png, properties: [:]) {
             pendingScreenshotData = data
+            capturedURL = nil
             capturedMaterial = "[Screenshot captured]"
         } else if let string = NSPasteboard.general.string(forType: .string) {
             pendingScreenshotData = nil
+            capturedURL = URL(string: string.trimmingCharacters(in: .whitespacesAndNewlines))?.absoluteString
             capturedMaterial = string
         }
+    }
+
+    private func sourceTypeForCapture(material: String, sourceURL: String?) -> SourceType {
+        if pendingScreenshotData != nil { return .screenshot }
+        guard let sourceURL else { return .text }
+        return isYouTubeURL(sourceURL) ? .video : .url
+    }
+
+    private func isYouTubeURL(_ value: String) -> Bool {
+        guard let host = URL(string: value)?.host?.lowercased() else { return false }
+        return host == "youtu.be" || host == "youtube.com" || host.hasSuffix(".youtube.com")
     }
 
     private func saveScreenshotIfNeeded() -> String? {
@@ -259,16 +278,18 @@ struct FastCaptureView: View {
             captureRationale: rationale,
             sourceTitle: nil
         ) : distilled
+        let sourceURL = capturedURL ?? URL(string: material)?.absoluteString
+        let sourceType = sourceTypeForCapture(material: material, sourceURL: sourceURL)
 
         let fragment = IdeaFragment(
             distilledIdeaFragment: finalDistilled,
             captureRationale: rationale,
             sourceText: material,
             sourceTitle: nil,
-            sourceURL: nil,
+            sourceURL: sourceURL,
             screenshotPath: saveScreenshotIfNeeded(),
             thoughtType: thoughtType,
-            sourceType: pendingScreenshotData == nil ? .text : .screenshot,
+            sourceType: sourceType,
             project: project
         )
 
@@ -298,6 +319,7 @@ struct FastCaptureView: View {
                 "project_name": projectName,
                 "thought_type": fragment.thoughtType,
                 "source_type": fragment.sourceType,
+                "source_url": fragment.sourceURL ?? "",
                 "screenshot_path": fragment.screenshotPath ?? "",
                 "status": "available",
                 "demo": fragment.isDemo ? "true" : "false",

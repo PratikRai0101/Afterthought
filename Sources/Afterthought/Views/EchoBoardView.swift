@@ -630,44 +630,8 @@ struct EchoBoardView: View {
         candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
 
         echoes = Array(candidateEchoes
-            .filter { $0.confidenceScore >= 0.3 }
+            .filter { $0.confidenceScore >= 0.45 }
             .prefix(5))
-
-        if echoes.isEmpty {
-            let recentFragments = fetchLocalFragments()
-                .prefix(3)
-            for fragment in recentFragments {
-                let thoughtType = ThoughtType(rawValue: fragment.thoughtType) ?? .spark
-                let projectId = fragment.project?.id.uuidString ?? ""
-                let relevanceScope: ProjectRelevanceScope = projectId == sessionProjectId ?
-                    .sameProject : (projectId.isEmpty ? .inbox : .differentProject)
-                let daysSince = Calendar.current.dateComponents([.day], from: fragment.createdAt, to: Date()).day ?? 30
-                let score = scoreService.computeScore(from: RevivalScoreInput(
-                    semanticMatch: 0.1,
-                    thoughtType: thoughtType,
-                    projectRelevanceScope: relevanceScope,
-                    daysSinceLastRevivalOrCreation: daysSince,
-                    revivalFeedback: .noFeedback
-                ))
-                let echo = makeEchoItem(
-                    id: fragment.id.uuidString,
-                    fragmentId: fragment.id,
-                    title: fragment.distilledIdeaFragment,
-                    captureRationale: fragment.captureRationale,
-                    thoughtType: thoughtType,
-                    score: score,
-                    relevanceScope: relevanceScope,
-                    isSession: false,
-                    sourceText: fragment.sourceText ?? "",
-                    sourceTitle: fragment.sourceTitle,
-                    sourceURL: fragment.sourceURL,
-                    screenshotPath: fragment.screenshotPath,
-                    supermemoryId: nil,
-                    sourceType: fragment.sourceType
-                )
-                echoes.append(echo)
-            }
-        }
 
         isLoading = false
     }
@@ -1054,6 +1018,24 @@ private struct EchoCardView: View {
                     .scaledToFill()
                     .frame(height: 140)
                     .clipped()
+            } else if let thumbnailURL = youtubeThumbnailURL(from: echo.sourceURL) {
+                AsyncImage(url: thumbnailURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    case .failure:
+                        youtubeFallback
+                    case .empty:
+                        ProgressView()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    @unknown default:
+                        youtubeFallback
+                    }
+                }
+                .frame(height: 140)
+                .clipped()
             } else {
                 ZStack {
                     accentColor.opacity(0.12)
@@ -1079,6 +1061,39 @@ private struct EchoCardView: View {
             }
         }
         .frame(height: 140)
+    }
+
+    private var youtubeFallback: some View {
+        ZStack {
+            Color.black.opacity(0.86)
+            Image(systemName: "play.rectangle.fill")
+                .font(.system(size: 34))
+                .foregroundStyle(.red)
+        }
+    }
+
+    private func youtubeThumbnailURL(from value: String?) -> URL? {
+        guard let value, let url = URL(string: value), let host = url.host?.lowercased() else { return nil }
+        let id: String?
+        if host == "youtu.be" {
+            id = url.pathComponents.dropFirst().first
+        } else if host == "youtube.com" || host.hasSuffix(".youtube.com") {
+            if url.path == "/watch" {
+                id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?
+                    .first { $0.name == "v" }?
+                    .value
+            } else if url.pathComponents.count >= 3,
+                      ["shorts", "embed", "live"].contains(url.pathComponents[1]) {
+                id = url.pathComponents[2]
+            } else {
+                id = nil
+            }
+        } else {
+            id = nil
+        }
+        guard let id, !id.isEmpty else { return nil }
+        return URL(string: "https://img.youtube.com/vi/\(id)/hqdefault.jpg")
     }
 
     private func dotHalftoneCanvas(color: Color) -> some View {
