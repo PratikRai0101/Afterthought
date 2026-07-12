@@ -346,10 +346,10 @@ struct SettingsView: View {
         fragment.createdAt = Calendar.current.date(byAdding: .day, value: -seed.daysAgo, to: Date()) ?? Date()
         fragment.syncState = SyncState.pendingSync.rawValue
 
-        if seed.sourceType == .screenshot || seed.sourceType == .video {
+        if seed.sourceType == .screenshot {
             fragment.screenshotPath = generatePlaceholderImage(
                 title: seed.distilledIdeaFragment,
-                isVideo: seed.sourceType == .video
+                isVideo: false
             )
         }
 
@@ -363,6 +363,7 @@ struct SettingsView: View {
                 "project_name": project?.name ?? "",
                 "thought_type": seed.thoughtType.rawValue,
                 "source_type": seed.sourceType.rawValue,
+                "source_url": seed.sourceURL ?? "",
                 "screenshot_path": fragment.screenshotPath ?? "",
                 "status": "available",
                 "demo": "true",

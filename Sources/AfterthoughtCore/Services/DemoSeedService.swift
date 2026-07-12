@@ -124,9 +124,9 @@ public final class DemoSeedService: Sendable {
             SeedFragment(
                 distilledIdeaFragment: "Local-First Architecture talk on YouTube",
                 captureRationale: "Great overview of CRDTs and sync patterns for offline-first apps — directly applicable to our approach",
-                sourceText: "Talk covers CRDT-based sync, offline-first data models, and conflict resolution strategies for local-first applications.",
-                sourceTitle: "Local-First Architecture Patterns",
-                sourceURL: "https://youtube.com/watch?v=local_first_arch",
+                sourceText: "YouTube talk about local-first architecture, CRDT sync, offline-first data models, and conflict resolution patterns for personal memory tools.",
+                sourceTitle: "Local-First Architecture Patterns — YouTube",
+                sourceURL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 thoughtType: .reference,
                 sourceType: .video,
                 daysAgo: 12
@@ -214,7 +214,7 @@ public final class DemoSeedService: Sendable {
             captureRationale: "Popular approach to personal knowledge management, but Obsidian lacks the 'future me' recovery mechanic we're building",
             sourceText: "Tiago Forte's PARA method adapted for Obsidian — great reference for how people organize knowledge but misses the revival mechanic.",
             sourceTitle: "Building a Second Brain with Obsidian",
-            sourceURL: "https://youtube.com/watch?v=obsidian_second_brain",
+            sourceURL: "https://www.youtube.com/watch?v=9bZkp7q19f0",
             thoughtType: .lead,
             sourceType: .video,
             daysAgo: 2
@@ -232,9 +232,9 @@ public final class DemoSeedService: Sendable {
         SeedFragment(
             distilledIdeaFragment: "Why do design tools lack good thought capture? — YouTube",
             captureRationale: "Figma has commenting but no thought-capture layer. Missed opportunity for design rationale.",
-            sourceText: "Every designer has experienced losing the reasoning behind a design decision. This talk explores why.",
-            sourceTitle: "Design Rationale in Digital Tools",
-            sourceURL: "https://youtube.com/watch?v=design_rationale",
+            sourceText: "YouTube talk about design rationale, screen captures, and why designers lose the reasoning behind visual decisions.",
+            sourceTitle: "Design Rationale in Digital Tools — YouTube",
+            sourceURL: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
             thoughtType: .question,
             sourceType: .video,
             daysAgo: 2
@@ -289,7 +289,7 @@ public final class DemoSeedService: Sendable {
     public let demoCurrentThoughts: [String] = [
         "I want to build a local memory tool that helps people recover half-baked ideas from saved inspiration.",
         "What if my browser bookmarks could resurface based on what I'm thinking about right now?",
-        "The hardest part of capturing ideas is remembering why I saved them in the first place.",
+        "Show me my screenshot captures and YouTube references about local-first memory tools.",
     ]
 
     public var fragments: [SeedFragment] {
