@@ -615,14 +615,21 @@ struct EchoBoardView: View {
         let sessionProjectId = session.project?.id.uuidString ?? ""
         var candidateEchoes: [EchoItem] = []
 
-        if !remoteResults.isEmpty {
-            candidateEchoes = buildEchoes(from: remoteResults, sessionProjectId: sessionProjectId)
-            await syncSessionToSupermemory(client: client)
-        }
+        let localFragments = fetchLocalFragments()
+        let exactLocalFragments = localFragments.filter { fragmentMatchesAllQueryWords($0) }
 
-        let localEchoes = buildLocalEchoes(from: fetchLocalFragments(), sessionProjectId: sessionProjectId)
-        for localEcho in localEchoes where !candidateEchoes.contains(where: { $0.fragmentId == localEcho.fragmentId }) {
-            candidateEchoes.append(localEcho)
+        if !exactLocalFragments.isEmpty {
+            candidateEchoes = buildLocalEchoes(from: exactLocalFragments, sessionProjectId: sessionProjectId)
+        } else {
+            if !remoteResults.isEmpty {
+                candidateEchoes = buildEchoes(from: remoteResults, sessionProjectId: sessionProjectId)
+                await syncSessionToSupermemory(client: client)
+            }
+
+            let localEchoes = buildLocalEchoes(from: localFragments, sessionProjectId: sessionProjectId)
+            for localEcho in localEchoes where !candidateEchoes.contains(where: { $0.fragmentId == localEcho.fragmentId }) {
+                candidateEchoes.append(localEcho)
+            }
         }
 
         candidateEchoes.sort { $0.confidenceScore > $1.confidenceScore }
@@ -640,6 +647,21 @@ struct EchoBoardView: View {
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
         return (try? modelContext.fetch(descriptor)) ?? []
+    }
+
+    private func searchableWords(in text: String) -> [String.SubSequence] {
+        text.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .filter { $0.count > 2 }
+    }
+
+    private func fragmentMatchesAllQueryWords(_ fragment: IdeaFragment) -> Bool {
+        let queryWords = searchableWords(in: session.currentThought)
+        guard queryWords.count >= 2 else { return false }
+
+        let searchable = "\(fragment.distilledIdeaFragment) \(fragment.captureRationale) \(fragment.sourceText ?? "") \(fragment.sourceTitle ?? "") \(fragment.sourceURL ?? "")"
+            .lowercased()
+        return queryWords.allSatisfy { searchable.contains($0) }
     }
 
     private func buildEchoes(from results: [SearchResult], sessionProjectId: String) -> [EchoItem] {
@@ -694,9 +716,7 @@ struct EchoBoardView: View {
     }
 
     private func buildLocalEchoes(from fragments: [IdeaFragment], sessionProjectId: String) -> [EchoItem] {
-        let queryWords = session.currentThought.lowercased()
-            .split(whereSeparator: { !$0.isLetter })
-            .filter { $0.count > 2 }
+        let queryWords = searchableWords(in: session.currentThought)
 
         guard !queryWords.isEmpty else { return [] }
 
