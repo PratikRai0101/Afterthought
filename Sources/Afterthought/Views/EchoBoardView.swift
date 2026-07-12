@@ -61,6 +61,9 @@ struct EchoBoardView: View {
         .task {
             await searchEchoes()
         }
+        .onExitCommand {
+            dismiss()
+        }
     }
 
     // MARK: - Toolbar
@@ -68,6 +71,7 @@ struct EchoBoardView: View {
     private var toolbarView: some View {
         HStack(spacing: 16) {
             Button("Close") { dismiss() }
+                .keyboardShortcut(.escape, modifiers: [])
                 .buttonStyle(.plain)
                 .foregroundColor(.secondary)
 
@@ -94,6 +98,7 @@ struct EchoBoardView: View {
                         .font(.system(size: 12))
                         .help("Reset layout")
                 }
+                .keyboardShortcut("0", modifiers: [.command])
                 .buttonStyle(.plain)
                 .foregroundColor(.secondary)
             }
@@ -162,7 +167,7 @@ struct EchoBoardView: View {
         GeometryReader { geometry in
             let center = CGPoint(
                 x: geometry.size.width / 2 + canvasOffset.width,
-                y: geometry.size.height * 0.3 + canvasOffset.height
+                y: min(max(geometry.size.height * 0.2, 150), 220) + canvasOffset.height
             )
 
             ZStack {
@@ -303,18 +308,18 @@ struct EchoBoardView: View {
                     .overlay(Rectangle().stroke(Color.black, lineWidth: 1.5))
 
                 Text(session.currentThought.isEmpty ? "No current thought captured" : session.currentThought)
-                    .font(.system(size: 15, weight: .regular))
+                    .font(.system(size: 14, weight: .regular))
                     .foregroundColor(.black)
                     .lineLimit(4)
-                    .padding(12)
-                    .frame(width: 380, height: 120, alignment: .topLeading)
+                    .padding(10)
+                    .frame(width: 340, height: 96, alignment: .topLeading)
                     .background(Color.white)
                     .overlay(Rectangle().stroke(Color.black, lineWidth: 1.5))
             }
             .padding(.leading, 32)
             .padding(.top, 26)
         }
-        .frame(width: 540, height: 280)
+        .frame(width: 460, height: 210)
         .background(Color.white)
         .overlay(Rectangle().stroke(Color.black.opacity(0.7), lineWidth: 1))
         .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
@@ -474,34 +479,26 @@ struct EchoBoardView: View {
         center: CGPoint,
         canvasSize: CGSize
     ) -> CGPoint {
-        let cardHeight: CGFloat = 340
-        let cardWidth: CGFloat = 240
-        let topGap: CGFloat = 180
-        let sideGap: CGFloat = 70
-        let bottomGap: CGFloat = 90
+        let cardHeight: CGFloat = 300
+        let horizontalOuter = min(max(canvasSize.width * 0.31, 300), 520)
+        let horizontalInner = min(max(canvasSize.width * 0.22, 260), 340)
+        let topRowY = min(max(center.y + 280, 360), max(360, canvasSize.height - cardHeight - 190))
+        let bottomRowY = min(topRowY + 310, canvasSize.height - cardHeight / 2 - 24)
 
-        let leftX = -(cardWidth + sideGap)
-        let rightX = cardWidth + sideGap
-        let innerLeftX = -(cardWidth * 0.5 + sideGap * 0.5)
-        let innerRightX = cardWidth * 0.5 + sideGap * 0.5
-
-        let sideY = topGap
-        let bottomY = topGap + cardHeight + bottomGap
-
-        let offsetsByCount: [[CGSize]] = [
+        let pointsByCount: [[CGPoint]] = [
             [],
-            [CGSize(width: 0, height: bottomY)],
-            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY)],
-            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY), CGSize(width: 0, height: bottomY)],
-            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY), CGSize(width: innerLeftX, height: bottomY), CGSize(width: innerRightX, height: bottomY)],
-            [CGSize(width: leftX, height: sideY), CGSize(width: rightX, height: sideY), CGSize(width: innerLeftX, height: bottomY), CGSize(width: innerRightX, height: bottomY), CGSize(width: 0, height: bottomY)]
+            [CGPoint(x: center.x, y: topRowY)],
+            [CGPoint(x: center.x - horizontalOuter, y: topRowY), CGPoint(x: center.x + horizontalOuter, y: topRowY)],
+            [CGPoint(x: center.x - horizontalOuter, y: topRowY), CGPoint(x: center.x + horizontalOuter, y: topRowY), CGPoint(x: center.x, y: bottomRowY)],
+            [CGPoint(x: center.x - horizontalOuter, y: topRowY), CGPoint(x: center.x + horizontalOuter, y: topRowY), CGPoint(x: center.x - horizontalInner, y: bottomRowY), CGPoint(x: center.x + horizontalInner, y: bottomRowY)],
+            [CGPoint(x: center.x - horizontalOuter, y: topRowY), CGPoint(x: center.x + horizontalOuter, y: topRowY), CGPoint(x: center.x - horizontalInner, y: bottomRowY), CGPoint(x: center.x + horizontalInner, y: bottomRowY), CGPoint(x: center.x, y: bottomRowY)]
         ]
 
-        let baseOffset = offsetsByCount[min(max(total, 1), 5)][min(index, 4)]
+        let basePoint = pointsByCount[min(max(total, 1), 5)][min(index, 4)]
         let userOffset = echoPositions[echo.id] ?? .zero
         return CGPoint(
-            x: center.x + baseOffset.width + userOffset.width,
-            y: center.y + baseOffset.height + userOffset.height
+            x: basePoint.x + userOffset.width,
+            y: basePoint.y + userOffset.height
         )
     }
 
@@ -934,7 +931,7 @@ private struct EchoCardView: View {
                 }
                 .padding(.top, 10)
             }
-            .frame(height: 140)
+            .frame(height: 115)
             .overlay(Rectangle().stroke(accentColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
 
             if echo.isSessionMemory {
@@ -1001,7 +998,7 @@ private struct EchoCardView: View {
             }
         }
         .padding(12)
-        .frame(width: 240, height: 340)
+        .frame(width: 220, height: 300)
         .background(Color.white)
         .overlay(Rectangle().stroke(accentColor, style: StrokeStyle(lineWidth: isDragging ? 2 : 1.5, dash: [4, 3])))
         .shadow(color: accentColor.opacity(0.2), radius: shadowRadius, y: isDragging ? 6 : 2)
@@ -1029,13 +1026,13 @@ private struct EchoCardView: View {
                         youtubeFallback
                     }
                 }
-                .frame(height: 140)
+                .frame(height: 115)
                 .clipped()
             } else if let path = echo.screenshotPath, let image = NSImage(contentsOfFile: path) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
-                    .frame(height: 140)
+                    .frame(height: 115)
                     .clipped()
             } else if let thumbnailURL = youtubeThumbnailURL(from: echo.sourceURL) {
                 AsyncImage(url: thumbnailURL) { phase in
@@ -1053,7 +1050,7 @@ private struct EchoCardView: View {
                         youtubeFallback
                     }
                 }
-                .frame(height: 140)
+                .frame(height: 115)
                 .clipped()
             } else {
                 ZStack {
@@ -1061,7 +1058,7 @@ private struct EchoCardView: View {
                     dotHalftoneCanvas(color: accentColor)
                         .opacity(0.6)
                 }
-                .frame(height: 140)
+                .frame(height: 115)
             }
 
             if let sourceType = echo.sourceType {
@@ -1079,7 +1076,7 @@ private struct EchoCardView: View {
                 .padding(6)
             }
         }
-        .frame(height: 140)
+        .frame(height: 115)
     }
 
     private var youtubeFallback: some View {
